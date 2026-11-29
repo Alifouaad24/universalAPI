@@ -93,5 +93,20 @@ namespace Universal_server.Models
         public int? SupplierId { get; set; }
 
         public List<OrderItems>? OrderItems { get; set; }
+
+
+
+
+        public DateOnly? StartTaskProgressdDate { get; set; }
+        public DateOnly? EndTaskDate { get; set; }
+        public DateOnly? DeadLine { get; set; }
+
+        //////////////////////////////////////////////////////// 
+        ///
+
+        public string? Domain { get; set; }
+        public string? Name { get; set; }
+        public string? Port { get; set; }
+
     }
 }

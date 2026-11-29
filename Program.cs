@@ -16,6 +16,24 @@ using FirebaseAdmin;
 using Google.Apis.Auth.OAuth2;
 using Universal_server.firebase_options;
 
+var tempPath = Path.Combine(
+    AppContext.BaseDirectory,
+    "App_Data",
+    "Temp"
+);
+
+Directory.CreateDirectory(tempPath);
+
+Environment.SetEnvironmentVariable("ASPNETCORE_TEMP", tempPath);
+
+// Verify that the application can write to the temp folder
+var testFile = Path.Combine(tempPath, "write_test.tmp");
+
+File.WriteAllText(testFile, "test");
+File.Delete(testFile);
+
+Console.WriteLine($"ASP.NET TEMP PATH: {tempPath}");
+
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Configuration

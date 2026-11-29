@@ -879,6 +879,40 @@ namespace Universal_server.Controllers.Admin
 
         }
 
+
+
+        [HttpPut("SetOrderCompleted/{orderId}")]
+        public async Task<IActionResult> SetOrderCompleted(int orderId)
+        {
+            var order = await dbContext.GlobalOrders.FindAsync(orderId);
+            if (order == null) return NotFound("Order not found");
+
+            order.OrderStatusId = 13;
+
+            order.EndTaskDate = DateOnly.FromDateTime(DateTime.Now);
+
+            await dbContext.SaveChangesAsync();
+            return Ok(new
+            {
+                msg = "Completed successfully"
+            });
+        }
+
+        [HttpPut("SetTaskStatusClosed/{orderId}")]
+        public async Task<IActionResult> SetTaskStatusClosed(int orderId)
+        {
+            var order = await dbContext.GlobalOrders.FindAsync(orderId);
+            if (order == null) return NotFound("Order not found");
+
+            order.OrderStatusId = 14;
+
+            await dbContext.SaveChangesAsync();
+            return Ok(new
+            {
+                msg = "Completed successfully"
+            });
+        }
+
     }
 
     public class CarRequests

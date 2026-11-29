@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Universal_server.Data;
 using Universal_server.Models;
+using static Microsoft.EntityFrameworkCore.DbLoggerCategory;
 
 namespace Universal_server.Controllers.Admin
 {
@@ -31,15 +32,19 @@ namespace Universal_server.Controllers.Admin
             int CountUnnScrapedItems = 0;
             int CountUnPublishedItems = 0;
             int CountUnPublishedOnMarket = 0;
-            int CountOfNerTasks = 0;
+            int CountOfNewTasks = 0;
 
-            var unProccessedImages = await dbContext.UserImages
-                .Where(ui => !ui.IsProccessed
-                          && ui.BusinessId == businessId
-                          && ui.UserId == user.Id)
-                .GroupBy(ui => ui.FolderId)
-                .Select(g => g.First())
-                .ToListAsync();
+            var unProccessedInventory = await dbContext.Inventories
+                .Include(i => i.ItemCondition)
+                .Include(i => i.platform)
+                .Include(i => i.Size)
+                .Include(i => i.Category)
+                .Include(i => i.Item).ThenInclude(i => i.Images)
+                .Include(i => i.Item).ThenInclude(i => i.CarBrand)
+                .Where(i => i.Item.CategoryId == null || i.ItemCondition == null || i.SitePrice == null)
+                .Where(i => i.Status == null)
+                .Where(i => !i.IsSold)
+                .Where(i => i.Business_id == businessId).ToListAsync();
 
             var unScrapedItems = await dbContext.Inventories.Where(i => !i.IsProccessedInInventory && i.Business_id == businessId).ToListAsync();
 
@@ -51,7 +56,7 @@ namespace Universal_server.Controllers.Admin
                 .Where(t => t.visible == true)
                 .ToListAsync();
 
-                CountOfNerTasks = allTasks.Count;
+                CountOfNewTasks = allTasks.Count;
             }
             else
             {
@@ -60,29 +65,37 @@ namespace Universal_server.Controllers.Admin
                .Where(t => t.visible == true)
                .ToListAsync();
 
-                CountOfNerTasks = Tasks.Count;
+                CountOfNewTasks = Tasks.Count;
             }
 
-            var unPublishedItems = await dbContext.Inventories.Where(i => i.IsProccessedInInventory
-            && !i.Status.Contains("Auto Published") && i.Business_id == businessId)
-            .ToListAsync();
+            var unPublishedItems = await dbContext.Inventories
+                .Where(i => i.Business_id == businessId)
+                .Where(i => !dbContext.Inventory_Published_Items.Any(p =>
+                    p.Inventory_id == i.Inventory_id &&
+                    p.Platform_id == 10 &&
+                    p.PublishedOn != null))
+                .ToListAsync();
 
-            var unPublishedItemsOnMarket = await dbContext.Inventories.Where(i => i.IsProccessedInInventory
-                && !i.IsPublishedOnMarketPlace && i.Business_id == businessId)
+            var unPublishedItemsOnMarket = await dbContext.Inventories
+                .Where(i => i.Business_id == businessId)
+                .Where(i => !dbContext.Inventory_Published_Items.Any(p =>
+                    p.Inventory_id == i.Inventory_id &&
+                    p.Platform_id == 11 &&
+                    p.PublishedOn != null))
                 .ToListAsync();
 
 
             CountUnPublishedOnMarket = unPublishedItemsOnMarket.Count;
-            CountUnProccessedImages = unProccessedImages.Count;
+            CountUnProccessedImages = unProccessedInventory.Count;
             CountUnnScrapedItems = unScrapedItems.Count;
             CountUnPublishedItems = unPublishedItems.Count;
 
             return Ok(new
             {
                 CountUnProccessedImages = CountUnProccessedImages,
-                CountUnnScrapedItems = CountUnnScrapedItems,
+                CountUnnScrapedItems = 0,
                 CountUnPublishedItems = CountUnPublishedItems,
-                countOfNerTasks = CountOfNerTasks,
+                CountOfNewTasks = CountOfNewTasks,
                 countUnPublishedOnMarket = CountUnPublishedOnMarket
             });
 

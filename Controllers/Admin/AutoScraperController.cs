@@ -1,6 +1,11 @@
-﻿using System.Text.Json;
+﻿using System.Net;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.Extensions.Caching.Memory;
 
 namespace Universal_server.Controllers.Admin
 {
@@ -10,71 +15,201 @@ namespace Universal_server.Controllers.Admin
     {
         private readonly IHttpClientFactory _httpClientFactory;
         private readonly IConfiguration _configuration;
+        private readonly IMemoryCache _cache;
         private const string BaseUrl = "https://homedepot-scraper.omkar.cloud";
         private const string SheinBaseUrl = "https://shein-scraper.omkar.cloud";
-        public AutoScraperController(IHttpClientFactory httpClientFactory, IConfiguration configuration)
+        public AutoScraperController(IHttpClientFactory httpClientFactory, IConfiguration configuration, IMemoryCache cache)
         {
             _httpClientFactory = httpClientFactory;
             _configuration = configuration;
+            _cache = cache;
         }
+
+        //[HttpGet("HomeDepotSearch")]
+        //public async Task<IActionResult> HomeDepotSearch(
+        //[FromQuery] string searchTerm,
+        //[FromQuery] int page = 1,
+        //[FromQuery] string? sortBy = null,
+        //[FromQuery] decimal? minPrice = null,
+        //[FromQuery] decimal? maxPrice = null)
+        //{
+        //    if (string.IsNullOrWhiteSpace(searchTerm))
+        //        return BadRequest("search_term is required");
+
+        //    var apiKey = _configuration["HomeDepotScraper:ApiKey"];
+        //    if (string.IsNullOrWhiteSpace(apiKey))
+        //        return StatusCode(500, new { message = "API key is not configured on the server" });
+
+        //    var client = _httpClientFactory.CreateClient();
+        //    client.DefaultRequestHeaders.Add("API-Key", apiKey); 
+
+        //    var queryParams = new List<string>
+        //{
+        //    $"search_term={Uri.EscapeDataString(searchTerm)}",
+        //    $"page={page}"
+        //};
+
+        //    if (!string.IsNullOrWhiteSpace(sortBy))
+        //        queryParams.Add($"sort_by={Uri.EscapeDataString(sortBy)}");
+
+        //    if (minPrice.HasValue)
+        //        queryParams.Add($"min_price={minPrice.Value}");
+
+        //    if (maxPrice.HasValue)
+        //        queryParams.Add($"max_price={maxPrice.Value}");
+
+        //    var url = $"{BaseUrl}/homedepot/search?{string.Join("&", queryParams)}";
+
+        //    try
+        //    {
+        //        var response = await client.GetAsync(url);
+
+        //        if (!response.IsSuccessStatusCode)
+        //        {
+        //            var errorContent = await response.Content.ReadAsStringAsync();
+        //            return StatusCode((int)response.StatusCode, new
+        //            {
+        //                message = "Failed to fetch data from Home Depot scraper",
+        //                details = errorContent
+        //            });
+        //        }
+
+        //        var content = await response.Content.ReadAsStringAsync();
+        //        return Content(content, "application/json");
+        //    }
+        //    catch (HttpRequestException ex)
+        //    {
+        //        return StatusCode(502, new { message = "Error contacting external API", error = ex.Message });
+        //    }
+        //    catch (TaskCanceledException)
+        //    {
+        //        return StatusCode(504, new { message = "Request timed out" });
+        //    }
+        //}
 
         [HttpGet("HomeDepotSearch")]
         public async Task<IActionResult> HomeDepotSearch(
-        [FromQuery] string searchTerm,
-        [FromQuery] int page = 1,
-        [FromQuery] string? sortBy = null,
-        [FromQuery] decimal? minPrice = null,
-        [FromQuery] decimal? maxPrice = null)
+           [FromQuery] string searchTerm,
+           [FromQuery] int page = 1,
+           [FromQuery] string? sortBy = null,
+           [FromQuery] decimal? minPrice = null,
+           [FromQuery] decimal? maxPrice = null,
+           CancellationToken cancellationToken = default)
         {
             if (string.IsNullOrWhiteSpace(searchTerm))
                 return BadRequest("search_term is required");
+
+            //var checkItem = await _dbContext.Items.Where(i => i.UPC == searchTerm).FirstOrDefaultAsync();
+            //if (checkItem != null)
+            //{
+            //    return Ok(new { message = "Item already exists in the database", itemId = checkItem.ItemId });
+            //}
 
             var apiKey = _configuration["HomeDepotScraper:ApiKey"];
             if (string.IsNullOrWhiteSpace(apiKey))
                 return StatusCode(500, new { message = "API key is not configured on the server" });
 
             var client = _httpClientFactory.CreateClient();
-            client.DefaultRequestHeaders.Add("API-Key", apiKey); 
+            client.DefaultRequestHeaders.Add("API-Key", apiKey);
 
-            var queryParams = new List<string>
-        {
-            $"search_term={Uri.EscapeDataString(searchTerm)}",
-            $"page={page}"
-        };
-
-            if (!string.IsNullOrWhiteSpace(sortBy))
-                queryParams.Add($"sort_by={Uri.EscapeDataString(sortBy)}");
-
-            if (minPrice.HasValue)
-                queryParams.Add($"min_price={minPrice.Value}");
-
-            if (maxPrice.HasValue)
-                queryParams.Add($"max_price={maxPrice.Value}");
-
-            var url = $"{BaseUrl}/homedepot/search?{string.Join("&", queryParams)}";
+            // ================= 1) طلب البحث =================
+            var searchUrl = $"{BaseUrl}/products/search?query={Uri.EscapeDataString(searchTerm)}";
 
             try
             {
-                var response = await client.GetAsync(url);
+                var searchResponse = await client.GetAsync(searchUrl, cancellationToken);
+                var searchContent = await searchResponse.Content.ReadAsStringAsync(cancellationToken);
 
-                if (!response.IsSuccessStatusCode)
+                if (!searchResponse.IsSuccessStatusCode)
                 {
-                    var errorContent = await response.Content.ReadAsStringAsync();
-                    return StatusCode((int)response.StatusCode, new
+                    return StatusCode((int)searchResponse.StatusCode, new
                     {
-                        message = "Failed to fetch data from Home Depot scraper",
-                        details = errorContent
+                        message = "Failed to fetch search results from Home Depot scraper",
+                        details = searchContent
                     });
                 }
 
-                var content = await response.Content.ReadAsStringAsync();
-                return Content(content, "application/json");
+                // ================= 2) استخراج item_id لأول منتج =================
+                string? itemId;
+                using (var doc = JsonDocument.Parse(searchContent))
+                {
+                    if (!doc.RootElement.TryGetProperty("products", out var products) ||
+                        products.ValueKind != JsonValueKind.Array ||
+                        products.GetArrayLength() == 0)
+                    {
+                        return NotFound(new { message = "No products found for this search term" });
+                    }
+
+                    var first = products[0];
+                    if (!first.TryGetProperty("id", out var itemIdElement))
+                        return StatusCode(502, new { message = "First product has no item_id" });
+
+                    // item_id يأتي كنص، لكن نتعامل مع الرقم أيضاً احتياطاً
+                    itemId = itemIdElement.ValueKind == JsonValueKind.Number
+                        ? itemIdElement.GetRawText()
+                        : itemIdElement.GetString();
+                }
+
+                if (string.IsNullOrWhiteSpace(itemId))
+                    return StatusCode(502, new { message = "First product has an empty item_id" });
+
+                // ================= 3) طلب تفاصيل المنتج =================
+                var productUrl = $"{BaseUrl}/products/details?product={Uri.EscapeDataString(itemId)}";
+
+                var productResponse = await client.GetAsync(productUrl, cancellationToken);
+                var productContent = await productResponse.Content.ReadAsStringAsync(cancellationToken);
+
+                if (!productResponse.IsSuccessStatusCode)
+                {
+                    return StatusCode((int)productResponse.StatusCode, new
+                    {
+                        message = "Failed to fetch product details from Home Depot scraper",
+                        itemId,
+                        details = productContent
+                    });
+                }
+                // ================= 4) أخذ أعلى دقة من كل مجموعة صور =================
+                var root = JsonNode.Parse(productContent) as JsonObject;
+                var productNode = root?["product"] as JsonObject;
+                if (productNode is null)
+                    return StatusCode(502, new { message = "Invalid product JSON" });
+
+                // الصور هنا قائمة كائنات فيها link و template؛ نأخذ أعلى دقة من template
+                var largeImages = new JsonArray();
+
+                if (productNode["images"] is JsonArray imgs)
+                {
+                    foreach (var img in imgs)
+                    {
+                        if (img is not JsonObject io) continue;
+
+                        // template فيه <SIZE>؛ نضع 1000 لأعلى دقة، وإلا نأخذ link كما هو
+                        var template = io["template"]?.GetValue<string>();
+                        var link = io["link"]?.GetValue<string>();
+
+                        var best = !string.IsNullOrWhiteSpace(template)
+                            ? template.Replace("<SIZE>", "1000")
+                            : link;
+
+                        if (!string.IsNullOrWhiteSpace(best))
+                            largeImages.Add(best);
+                    }
+                }
+
+                productNode["images"] = largeImages;
+
+                return Content(productNode.ToJsonString(), "application/json");
+
+            }
+            catch (JsonException ex)
+            {
+                return StatusCode(502, new { message = "Invalid JSON returned from search API", error = ex.Message });
             }
             catch (HttpRequestException ex)
             {
                 return StatusCode(502, new { message = "Error contacting external API", error = ex.Message });
             }
-            catch (TaskCanceledException)
+            catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
             {
                 return StatusCode(504, new { message = "Request timed out" });
             }
@@ -354,5 +489,132 @@ namespace Universal_server.Controllers.Admin
                 return StatusCode(504, new { message = "Request timed out" });
             }
         }
+
+
+        /////////////////////////////////////////////////////
+        [HttpPost("ClassyCart")]
+        public async Task<IActionResult> ClassyCart([FromBody] SheinCartLinkRequest req)
+        {
+            var link = req.Link?.Trim();
+            if (string.IsNullOrWhiteSpace(link) ||
+                !Uri.TryCreate(link, UriKind.Absolute, out var uri) ||
+                !uri.Host.EndsWith("shein.com", StringComparison.OrdinalIgnoreCase))
+            {
+                return BadRequest(new { success = false, message = "Please send a valid SHEIN cart link." });
+            }
+
+            var cacheKey = $"CLASSY_CART_{link}";
+            if (_cache.TryGetValue(cacheKey, out object? cached))
+                return Ok(cached);
+
+            using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
+
+            try
+            {
+                using var response = await client.PostAsJsonAsync(
+                    "https://classyshop-iq.pages.dev/api/cart",
+                    new { link });
+
+                var body = await response.Content.ReadAsStringAsync();
+
+                if (!response.IsSuccessStatusCode)
+                {
+                    return StatusCode(502, new
+                    {
+                        success = false,
+                        message = "Cart service returned an error.",
+                        upstreamStatusCode = (int)response.StatusCode,
+                        details = body.Length > 500 ? body[..500] : body
+                    });
+                }
+
+                using var doc = JsonDocument.Parse(body);
+
+                if (!doc.RootElement.TryGetProperty("cart", out var cart) ||
+                    !cart.TryGetProperty("items", out var items) ||
+                    items.ValueKind != JsonValueKind.Array)
+                {
+                    return StatusCode(502, new { success = false, message = "Unexpected cart response." });
+                }
+
+                var mapped = new List<object>();
+
+                foreach (var it in items.EnumerateArray())
+                {
+                    string? Str(string name) =>
+                        it.TryGetProperty(name, out var v) && v.ValueKind != JsonValueKind.Null ? v.ToString() : null;
+
+                    decimal? Usd(string name) =>
+                        it.TryGetProperty(name, out var v) && v.TryGetDecimal(out var cents) ? cents / 100m : null;
+
+                    var sale = Usd("appUsdCents");
+                    var retail = Usd("retailUsdCents") ?? sale;
+
+                    // "XL / أزرق ضبابي" → ["XL", "أزرق ضبابي"] حتى يستخرج Angular المقاس واللون
+                    var options = (Str("attr") ?? "")
+                        .Split('/', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                        .ToArray();
+
+                    var image = Str("image");
+
+                    // نفس شكل عنصر SHEIN الذي تقرأه productFromCartItem
+                    mapped.Add(new
+                    {
+                        name = Str("name"),
+                        sku = Str("goodsSn"),          // الـ SKU المعروف مثل sz2605271900...
+                        goods_id = Str("goodsId"),
+                        sku_code = Str("sku"),
+                        image,
+                        images = image is null ? Array.Empty<string>() : new[] { image },
+                        link = Str("goodsId") is { } gid ? $"https://us.shein.com/product-p-{gid}.html" : null,
+                        options,
+                        in_stock = true,
+                        availability = "available",
+                        pricing = new
+                        {
+                            sale_price = new { amount = sale, currency = "USD" },
+                            retail_price = new { amount = retail, currency = "USD" },
+                            discount_percent = it.TryGetProperty("discountPercent", out var d) && d.TryGetInt32(out var dp) ? dp : 0
+                        }
+                    });
+                }
+
+                var result = new
+                {
+                    success = true,
+                    groupId = cart.TryGetProperty("groupId", out var g) ? g.GetString() : null,
+                    priceCountry = cart.TryGetProperty("priceCountry", out var pc) ? pc.GetString() : null,
+                    count = mapped.Count,
+                    items = mapped
+                };
+
+                _cache.Set(cacheKey, result, TimeSpan.FromMinutes(10));
+                return Ok(result);
+            }
+            catch (TaskCanceledException)
+            {
+                return StatusCode(504, new { success = false, message = "Cart service timed out." });
+            }
+            catch (HttpRequestException ex)
+            {
+                return StatusCode(502, new { success = false, message = "Could not reach cart service.", error = ex.Message });
+            }
+            catch (JsonException)
+            {
+                return StatusCode(502, new { success = false, message = "Invalid response from cart service." });
+            }
+        }
+
+        /// نسمح فقط بنطاقات SHEIN حتى لا يُستخدم الـ endpoint لطلب أي موقع (حماية SSRF)
+        private static bool IsSheinHost(Uri uri) =>
+            uri.Scheme == Uri.UriSchemeHttps &&
+            (uri.Host.Equals("shein.com", StringComparison.OrdinalIgnoreCase) ||
+             uri.Host.EndsWith(".shein.com", StringComparison.OrdinalIgnoreCase));
     }
+}
+
+
+public class SheinCartLinkRequest
+{
+    public string Link { get; set; } = string.Empty;
 }

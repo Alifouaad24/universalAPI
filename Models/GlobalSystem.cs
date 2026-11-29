@@ -1,4 +1,5 @@
 ﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
 using System.Text.Json.Serialization;
 
 namespace Universal_server.Models
@@ -12,5 +13,10 @@ namespace Universal_server.Models
         public string? GlobalSystemUrl { get; set; }
         [JsonIgnore]
         public List<System_Business_customer>? System_Business_customers { get; set; }
+
+        public BusinessGroup? BusinessGroup { get; set; }
+        [ForeignKey(nameof(BusinessGroup))]
+        public int? BusinessGroupId { get; set; }
+
     }
 }

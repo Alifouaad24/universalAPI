@@ -33,6 +33,7 @@ namespace Universal_server.Controllers.Admin
                 GlobalSystemName = model.Name,
                 GlobalSystemType = model.Type,
                 GlobalSystemUrl = model.Url,
+                BusinessGroupId = model.groupId,
             };
 
             await _context.GlobalSystems.AddAsync(newSysten);
@@ -52,6 +53,7 @@ namespace Universal_server.Controllers.Admin
             existGlobalSystemD.GlobalSystemName = model.Name;
             existGlobalSystemD.GlobalSystemType = model.Type;
             existGlobalSystemD.GlobalSystemUrl = model.Url;
+            existGlobalSystemD.BusinessGroupId = model.groupId;
 
             await _context.SaveChangesAsync();
             return Ok(existGlobalSystemD);
@@ -117,6 +119,7 @@ namespace Universal_server.Controllers.Admin
         public string Name { get; set; }
         public string Type { get; set; }
         public string Url { get; set; }
+        public int? groupId { get; set; }
     }
 
     public class BindCustomerOrBusinessWithGlobalSysDto

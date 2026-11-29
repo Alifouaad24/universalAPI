@@ -31,6 +31,8 @@ namespace Universal_server.Controllers.Admin
              ));
         }
 
+
+
         [HttpGet("GetAllInventory/{businessId}")]
         public async Task<IActionResult> GetAllInventory(int businessId)
         {
@@ -612,6 +614,25 @@ namespace Universal_server.Controllers.Admin
 
             return Ok(platforms);
         }
+
+        [HttpPut("DecreaseInputQty/{invId}")]
+        public async Task<IActionResult> DecreaseInputQty(int invId, int qtyDec)
+        {
+            var inventory = await dbContext.Inventories.FindAsync(invId);
+            if (inventory == null) return BadRequest("inv not found");
+            inventory.QtyPublished -= qtyDec;
+
+            if (inventory.QtyPublished <= 0)
+            {
+                inventory.IsSold = true;
+            }
+            await dbContext.SaveChangesAsync();
+            return Ok(new
+            {
+                msg = "inv decreased successfuly..."
+            });
+        }
+
         
     }
 }
