@@ -160,6 +160,12 @@ namespace Universal_server.Data
             builder.Entity<Business_type>().HasIndex(sys => sys.Description);
             builder.Entity<Address>().HasIndex(sys => sys.Line_1);
 
+            builder.Entity<BusinessCategory>().HasIndex(i => new
+            {
+                i.BusinessId,
+                i.CategoryId
+            }).IsUnique();
+
         }
 
         public DbSet<Business> Businesses { get; set; }
@@ -250,5 +256,6 @@ namespace Universal_server.Data
         public DbSet<PricingCart> PricingCarts { get; set; }
         public DbSet<PricingCartItem> PricingCartItems { get; set; }
         public DbSet<Inventory_Published_Items> Inventory_Published_Items { get; set; }
+        public DbSet<BusinessCategory> BusinessCategories { get; set; }
     }
 }

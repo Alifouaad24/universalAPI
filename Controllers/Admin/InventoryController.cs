@@ -259,7 +259,16 @@ namespace Universal_server.Controllers.Admin
                 invRec.SitePrice = dto.WarehousePrice.ToString(); // ⚠️ لازم تضيف هذا العمود لو مو موجود بالجدول
 
             if (dto.qty.HasValue)
-                invRec.QtyPublished = dto.qty; 
+                invRec.QtyPublished = dto.qty;
+
+            if (!dto.upc.IsNullOrEmpty())
+                invRec.Item.UPC = dto.upc;
+
+            if (!dto.sku.IsNullOrEmpty())
+                invRec.Item.SKU = dto.sku;
+
+            if (dto.qty.HasValue)
+                invRec.QtyPublished = dto.qty;
 
             // -------- الصور الجديدة --------
             if (dto.ImageUrls != null && dto.ImageUrls.Any())
@@ -714,6 +723,8 @@ public class UpdateInventoryDto
     public int? qty { get; set; }
     public string? Description { get; set; }
     public string? Details { get; set; }
+    public string? upc { get; set; }
+    public string? sku { get; set; }
 
     public decimal? ItemPrice { get; set; }       // سعر الايتم
     public decimal? WarehousePrice { get; set; }  // سعر المخزن

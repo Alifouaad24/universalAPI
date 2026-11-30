@@ -510,6 +510,104 @@ namespace Universal_server.Migrations
                     b.ToTable("Businesses");
                 });
 
+            modelBuilder.Entity("Universal_server.Models.BusinessCategory", b =>
+                {
+                    b.Property<int>("BusinessCategoryId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("BusinessCategoryId"));
+
+                    b.Property<int?>("BusinessId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("CategoryId")
+                        .HasColumnType("int");
+
+                    b.HasKey("BusinessCategoryId");
+
+                    b.HasIndex("CategoryId");
+
+                    b.HasIndex("BusinessId", "CategoryId")
+                        .IsUnique()
+                        .HasFilter("[BusinessId] IS NOT NULL AND [CategoryId] IS NOT NULL");
+
+                    b.ToTable("BusinessCategories");
+                });
+
+            modelBuilder.Entity("Universal_server.Models.BusinessExchangeRate", b =>
+                {
+                    b.Property<int>("BusinessExchangeRateId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("BusinessExchangeRateId"));
+
+                    b.Property<int?>("Business_id")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("ExchangrRateId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal?>("Rate")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.HasKey("BusinessExchangeRateId");
+
+                    b.HasIndex("Business_id");
+
+                    b.HasIndex("ExchangrRateId");
+
+                    b.ToTable("BusinessExchangeRates");
+                });
+
+            modelBuilder.Entity("Universal_server.Models.BusinessGroup", b =>
+                {
+                    b.Property<int>("BusinessGroupId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("BusinessGroupId"));
+
+                    b.Property<DateOnly>("CreatedAt")
+                        .HasColumnType("date");
+
+                    b.Property<string>("GroupName")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("BusinessGroupId");
+
+                    b.ToTable("BusinessGroups");
+                });
+
+            modelBuilder.Entity("Universal_server.Models.BusinessGroupBusinesses", b =>
+                {
+                    b.Property<int>("BusinessGroupBusinessesId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("BusinessGroupBusinessesId"));
+
+                    b.Property<int>("BusinessGroupsId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Business_id")
+                        .HasColumnType("int");
+
+                    b.HasKey("BusinessGroupBusinessesId");
+
+                    b.HasIndex("BusinessGroupsId");
+
+                    b.HasIndex("Business_id");
+
+                    b.ToTable("BusinessGroupBusinesses");
+                });
+
             modelBuilder.Entity("Universal_server.Models.BusinessItem", b =>
                 {
                     b.Property<int>("BusinessItemId")
@@ -543,6 +641,47 @@ namespace Universal_server.Migrations
                     b.HasIndex("ItemId");
 
                     b.ToTable("BusinessItems");
+                });
+
+            modelBuilder.Entity("Universal_server.Models.BusinessPlatformCountries", b =>
+                {
+                    b.Property<int>("BusinessPlatformCountriesId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("BusinessPlatformCountriesId"));
+
+                    b.Property<int>("BusinessId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CountryId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<int?>("PlatformId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("ShippingTypeId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("TaarefId")
+                        .HasColumnType("int");
+
+                    b.HasKey("BusinessPlatformCountriesId");
+
+                    b.HasIndex("BusinessId");
+
+                    b.HasIndex("CountryId");
+
+                    b.HasIndex("PlatformId");
+
+                    b.HasIndex("ShippingTypeId");
+
+                    b.HasIndex("TaarefId");
+
+                    b.ToTable("BusinessPlatformCountriess");
                 });
 
             modelBuilder.Entity("Universal_server.Models.BusinessPlatforms", b =>
@@ -1218,6 +1357,29 @@ namespace Universal_server.Migrations
                     b.ToTable("Currencies");
                 });
 
+            modelBuilder.Entity("Universal_server.Models.ExchangrRate", b =>
+                {
+                    b.Property<int>("ExchangrRateId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("ExchangrRateId"));
+
+                    b.Property<int?>("CurrencySourceId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("CurrencyTargetId")
+                        .HasColumnType("int");
+
+                    b.HasKey("ExchangrRateId");
+
+                    b.HasIndex("CurrencySourceId");
+
+                    b.HasIndex("CurrencyTargetId");
+
+                    b.ToTable("ExchangrRates");
+                });
+
             modelBuilder.Entity("Universal_server.Models.Feature", b =>
                 {
                     b.Property<int>("FeatureId")
@@ -1420,6 +1582,15 @@ namespace Universal_server.Migrations
                     b.Property<DateOnly>("CreatedDate")
                         .HasColumnType("date");
 
+                    b.Property<DateOnly?>("DeadLine")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Domain")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateOnly?>("EndTaskDate")
+                        .HasColumnType("date");
+
                     b.Property<int?>("GlobalCustomerId")
                         .HasColumnType("int");
 
@@ -1435,6 +1606,9 @@ namespace Universal_server.Migrations
                     b.Property<string>("Modified_by")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("Name")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("Notes")
                         .HasColumnType("nvarchar(max)");
 
@@ -1443,6 +1617,9 @@ namespace Universal_server.Migrations
 
                     b.Property<int?>("Platform_id")
                         .HasColumnType("int");
+
+                    b.Property<string>("Port")
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<DateOnly?>("Schedule_dt")
                         .HasColumnType("date");
@@ -1455,6 +1632,9 @@ namespace Universal_server.Migrations
 
                     b.Property<int?>("ShippingTypeId")
                         .HasColumnType("int");
+
+                    b.Property<DateOnly?>("StartTaskProgressdDate")
+                        .HasColumnType("date");
 
                     b.Property<int?>("SupplierId")
                         .HasColumnType("int");
@@ -1573,6 +1753,9 @@ namespace Universal_server.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("GlobalSystemId"));
 
+                    b.Property<int?>("BusinessGroupId")
+                        .HasColumnType("int");
+
                     b.Property<string>("GlobalSystemName")
                         .IsRequired()
                         .HasColumnType("nvarchar(450)");
@@ -1585,6 +1768,8 @@ namespace Universal_server.Migrations
                         .HasColumnType("nvarchar(max)");
 
                     b.HasKey("GlobalSystemId");
+
+                    b.HasIndex("BusinessGroupId");
 
                     b.HasIndex("GlobalSystemName");
 
@@ -1789,6 +1974,32 @@ namespace Universal_server.Migrations
                     b.HasIndex("Size_id");
 
                     b.ToTable("Inventories");
+                });
+
+            modelBuilder.Entity("Universal_server.Models.Inventory_Published_Items", b =>
+                {
+                    b.Property<int>("Inventory_Published_Items_Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Inventory_Published_Items_Id"));
+
+                    b.Property<int>("Inventory_id")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Platform_id")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly?>("PublishedOn")
+                        .HasColumnType("date");
+
+                    b.HasKey("Inventory_Published_Items_Id");
+
+                    b.HasIndex("Inventory_id");
+
+                    b.HasIndex("Platform_id");
+
+                    b.ToTable("Inventory_Published_Items");
                 });
 
             modelBuilder.Entity("Universal_server.Models.Inventory_business", b =>
@@ -2082,6 +2293,28 @@ namespace Universal_server.Migrations
                     b.HasIndex("ShippingTypeId");
 
                     b.ToTable("Logistic_shippingType");
+                });
+
+            modelBuilder.Entity("Universal_server.Models.Multimedia", b =>
+                {
+                    b.Property<int>("MultimediaId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("MultimediaId"));
+
+                    b.Property<int>("Business_id")
+                        .HasColumnType("int");
+
+                    b.Property<string>("fileUrl")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("MultimediaId");
+
+                    b.HasIndex("Business_id");
+
+                    b.ToTable("Multimedias");
                 });
 
             modelBuilder.Entity("Universal_server.Models.Order", b =>
@@ -2979,6 +3212,74 @@ namespace Universal_server.Migrations
                     b.ToTable("System_sectore_details");
                 });
 
+            modelBuilder.Entity("Universal_server.Models.Taaref", b =>
+                {
+                    b.Property<int>("TaarefId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("TaarefId"));
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<int?>("Platform_id")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("TariffType")
+                        .HasColumnType("int");
+
+                    b.HasKey("TaarefId");
+
+                    b.HasIndex("Platform_id");
+
+                    b.ToTable("Taarefs");
+                });
+
+            modelBuilder.Entity("Universal_server.Models.TariffDetails", b =>
+                {
+                    b.Property<int>("TariffDetailsId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("TariffDetailsId"));
+
+                    b.Property<int?>("CurrencyId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<decimal>("Price")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int?>("Service_id")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("ShippingListId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("TaarefId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("UnitId")
+                        .HasColumnType("int");
+
+                    b.HasKey("TariffDetailsId");
+
+                    b.HasIndex("CurrencyId");
+
+                    b.HasIndex("Service_id");
+
+                    b.HasIndex("ShippingListId");
+
+                    b.HasIndex("TaarefId");
+
+                    b.HasIndex("UnitId");
+
+                    b.ToTable("TariffDetails");
+                });
+
             modelBuilder.Entity("Universal_server.Models.Unit", b =>
                 {
                     b.Property<int>("UnitId")
@@ -3407,6 +3708,55 @@ namespace Universal_server.Migrations
                     b.Navigation("Country");
                 });
 
+            modelBuilder.Entity("Universal_server.Models.BusinessCategory", b =>
+                {
+                    b.HasOne("Universal_server.Models.Business", "Business")
+                        .WithMany()
+                        .HasForeignKey("BusinessId");
+
+                    b.HasOne("Universal_server.Models.Category", "Category")
+                        .WithMany()
+                        .HasForeignKey("CategoryId");
+
+                    b.Navigation("Business");
+
+                    b.Navigation("Category");
+                });
+
+            modelBuilder.Entity("Universal_server.Models.BusinessExchangeRate", b =>
+                {
+                    b.HasOne("Universal_server.Models.Business", "Business")
+                        .WithMany()
+                        .HasForeignKey("Business_id");
+
+                    b.HasOne("Universal_server.Models.ExchangrRate", "ExchangrRate")
+                        .WithMany()
+                        .HasForeignKey("ExchangrRateId");
+
+                    b.Navigation("Business");
+
+                    b.Navigation("ExchangrRate");
+                });
+
+            modelBuilder.Entity("Universal_server.Models.BusinessGroupBusinesses", b =>
+                {
+                    b.HasOne("Universal_server.Models.BusinessGroup", "BusinessGroup")
+                        .WithMany("BusinessGroupBusinesses")
+                        .HasForeignKey("BusinessGroupsId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Universal_server.Models.Business", "Business")
+                        .WithMany()
+                        .HasForeignKey("Business_id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Business");
+
+                    b.Navigation("BusinessGroup");
+                });
+
             modelBuilder.Entity("Universal_server.Models.BusinessItem", b =>
                 {
                     b.HasOne("Universal_server.Models.Business", "Business")
@@ -3420,6 +3770,43 @@ namespace Universal_server.Migrations
                     b.Navigation("Business");
 
                     b.Navigation("Item");
+                });
+
+            modelBuilder.Entity("Universal_server.Models.BusinessPlatformCountries", b =>
+                {
+                    b.HasOne("Universal_server.Models.Business", "Business")
+                        .WithMany()
+                        .HasForeignKey("BusinessId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Universal_server.Models.Country", "Country")
+                        .WithMany()
+                        .HasForeignKey("CountryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Universal_server.Models.Platform", "Platform")
+                        .WithMany()
+                        .HasForeignKey("PlatformId");
+
+                    b.HasOne("Universal_server.Models.ShippingType", "ShippingType")
+                        .WithMany()
+                        .HasForeignKey("ShippingTypeId");
+
+                    b.HasOne("Universal_server.Models.Taaref", "Tariff")
+                        .WithMany()
+                        .HasForeignKey("TaarefId");
+
+                    b.Navigation("Business");
+
+                    b.Navigation("Country");
+
+                    b.Navigation("Platform");
+
+                    b.Navigation("ShippingType");
+
+                    b.Navigation("Tariff");
                 });
 
             modelBuilder.Entity("Universal_server.Models.BusinessPlatforms", b =>
@@ -3724,6 +4111,21 @@ namespace Universal_server.Migrations
                     b.Navigation("ComplaintType");
                 });
 
+            modelBuilder.Entity("Universal_server.Models.ExchangrRate", b =>
+                {
+                    b.HasOne("Universal_server.Models.Currency", "CurrencySource")
+                        .WithMany()
+                        .HasForeignKey("CurrencySourceId");
+
+                    b.HasOne("Universal_server.Models.Currency", "CurrencyTarget")
+                        .WithMany()
+                        .HasForeignKey("CurrencyTargetId");
+
+                    b.Navigation("CurrencySource");
+
+                    b.Navigation("CurrencyTarget");
+                });
+
             modelBuilder.Entity("Universal_server.Models.Feature", b =>
                 {
                     b.HasOne("Universal_server.Models.Business", "Business")
@@ -3882,6 +4284,15 @@ namespace Universal_server.Migrations
                     b.Navigation("Unit");
                 });
 
+            modelBuilder.Entity("Universal_server.Models.GlobalSystem", b =>
+                {
+                    b.HasOne("Universal_server.Models.BusinessGroup", "BusinessGroup")
+                        .WithMany()
+                        .HasForeignKey("BusinessGroupId");
+
+                    b.Navigation("BusinessGroup");
+                });
+
             modelBuilder.Entity("Universal_server.Models.Inventory", b =>
                 {
                     b.HasOne("Universal_server.Models.Business", "Business")
@@ -3919,6 +4330,25 @@ namespace Universal_server.Migrations
                     b.Navigation("Size");
 
                     b.Navigation("platform");
+                });
+
+            modelBuilder.Entity("Universal_server.Models.Inventory_Published_Items", b =>
+                {
+                    b.HasOne("Universal_server.Models.Inventory", "Inventory")
+                        .WithMany()
+                        .HasForeignKey("Inventory_id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Universal_server.Models.Platform", "Platform")
+                        .WithMany()
+                        .HasForeignKey("Platform_id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Inventory");
+
+                    b.Navigation("Platform");
                 });
 
             modelBuilder.Entity("Universal_server.Models.Inventory_business", b =>
@@ -4053,6 +4483,17 @@ namespace Universal_server.Migrations
                     b.Navigation("ShippingType");
                 });
 
+            modelBuilder.Entity("Universal_server.Models.Multimedia", b =>
+                {
+                    b.HasOne("Universal_server.Models.Business", "Business")
+                        .WithMany()
+                        .HasForeignKey("Business_id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Business");
+                });
+
             modelBuilder.Entity("Universal_server.Models.Order", b =>
                 {
                     b.HasOne("Universal_server.Models.GlobalCustomer", "Customer")
@@ -4158,6 +4599,21 @@ namespace Universal_server.Migrations
                     b.Navigation("Platform");
                 });
 
+            modelBuilder.Entity("Universal_server.Models.PricingCartItem", b =>
+                {
+                    b.HasOne("Universal_server.Models.Item", "Item")
+                        .WithMany()
+                        .HasForeignKey("ItemId");
+
+                    b.HasOne("Universal_server.Models.PricingCart", "PricingCart")
+                        .WithMany()
+                        .HasForeignKey("PricingCartId");
+
+                    b.Navigation("Item");
+
+                    b.Navigation("PricingCart");
+                });
+
             modelBuilder.Entity("Universal_server.Models.ShippingCost", b =>
                 {
                     b.HasOne("Universal_server.Models.Business", "Business")
@@ -4177,6 +4633,33 @@ namespace Universal_server.Migrations
                     b.Navigation("Logistic");
 
                     b.Navigation("Weight_Unit");
+                });
+
+            modelBuilder.Entity("Universal_server.Models.ShippingList", b =>
+                {
+                    b.HasOne("Universal_server.Models.Business", "Business")
+                        .WithMany()
+                        .HasForeignKey("Business_id");
+
+                    b.HasOne("Universal_server.Models.Country", "FromCountry")
+                        .WithMany()
+                        .HasForeignKey("FromCountryId");
+
+                    b.HasOne("Universal_server.Models.ShippingType", "ShippingType")
+                        .WithMany()
+                        .HasForeignKey("ShippingTypeId");
+
+                    b.HasOne("Universal_server.Models.Country", "ToCountry")
+                        .WithMany()
+                        .HasForeignKey("ToCountryId");
+
+                    b.Navigation("Business");
+
+                    b.Navigation("FromCountry");
+
+                    b.Navigation("ShippingType");
+
+                    b.Navigation("ToCountry");
                 });
 
             modelBuilder.Entity("Universal_server.Models.Size", b =>
@@ -4254,6 +4737,48 @@ namespace Universal_server.Migrations
                         .HasForeignKey("System_sectore_id");
 
                     b.Navigation("system_Sectore");
+                });
+
+            modelBuilder.Entity("Universal_server.Models.Taaref", b =>
+                {
+                    b.HasOne("Universal_server.Models.Platform", "Platform")
+                        .WithMany()
+                        .HasForeignKey("Platform_id");
+
+                    b.Navigation("Platform");
+                });
+
+            modelBuilder.Entity("Universal_server.Models.TariffDetails", b =>
+                {
+                    b.HasOne("Universal_server.Models.Currency", "Currency")
+                        .WithMany()
+                        .HasForeignKey("CurrencyId");
+
+                    b.HasOne("Universal_server.Models.Service", "Service")
+                        .WithMany()
+                        .HasForeignKey("Service_id");
+
+                    b.HasOne("Universal_server.Models.ShippingList", "ShippingList")
+                        .WithMany()
+                        .HasForeignKey("ShippingListId");
+
+                    b.HasOne("Universal_server.Models.Taaref", "Taaref")
+                        .WithMany("TariffDetails")
+                        .HasForeignKey("TaarefId");
+
+                    b.HasOne("Universal_server.Models.Unit", "Unit")
+                        .WithMany()
+                        .HasForeignKey("UnitId");
+
+                    b.Navigation("Currency");
+
+                    b.Navigation("Service");
+
+                    b.Navigation("ShippingList");
+
+                    b.Navigation("Taaref");
+
+                    b.Navigation("Unit");
                 });
 
             modelBuilder.Entity("Universal_server.Models.UniversalOrder", b =>
@@ -4440,6 +4965,11 @@ namespace Universal_server.Migrations
                     b.Navigation("UsersBusinesses");
                 });
 
+            modelBuilder.Entity("Universal_server.Models.BusinessGroup", b =>
+                {
+                    b.Navigation("BusinessGroupBusinesses");
+                });
+
             modelBuilder.Entity("Universal_server.Models.Business_type", b =>
                 {
                     b.Navigation("BusinessTypes");
@@ -4561,6 +5091,11 @@ namespace Universal_server.Migrations
             modelBuilder.Entity("Universal_server.Models.ShippingType", b =>
                 {
                     b.Navigation("ShippingTypes");
+                });
+
+            modelBuilder.Entity("Universal_server.Models.Taaref", b =>
+                {
+                    b.Navigation("TariffDetails");
                 });
 
             modelBuilder.Entity("Universal_server.Models.UniversalOrder", b =>

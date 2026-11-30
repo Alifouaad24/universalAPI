@@ -21,5 +21,24 @@ namespace Universal_server.Controllers.Admin
             var data = await db.Sizes.ToListAsync();
             return Ok(data);
         }
+
+        [HttpPost]
+        public async Task<IActionResult> AddNewSize(string size, int categoryId)
+        {
+            var checkSize = await db.Sizes.Where(s => s.Description.Trim().ToLower() == size.ToLower()).ToListAsync();
+            if (checkSize != null) return Ok(checkSize);
+
+            var newSize = new Universal_server.Models.Size
+            {
+                Description = size,
+                Category_id = categoryId
+            };
+
+            await db.Sizes.AddAsync(newSize);
+            await db.SaveChangesAsync();
+
+            return Ok(newSize);
+        }
+    
     }
 }

@@ -56,7 +56,7 @@ namespace Universal_server.Controllers.Admin
             var item = await dbMaster.AinAlfhdItem
                 .AsNoTracking()
                 .Include(i => i.ItemImages)
-                .FirstOrDefaultAsync(i => i.Sku.Trim() == normalized);
+                .FirstOrDefaultAsync(i => i.Sku.Trim() == normalized || i.PCode.Trim() == normalized);
 
             if (item == null)
                 return NotFound(new { message = $"No item found with SKU '{normalized}'" });
@@ -1406,7 +1406,7 @@ namespace Universal_server.Controllers.Admin
             }
             return Ok(new
             {
-                msg = $"المنتج غير موجود, يمكنك اضافته الآم",
+                msg = $"المنتج غير موجود, يمكنك اضافته الآن",
                 existInItem = false,
                 existInInv = false,
                 qty = 0,
