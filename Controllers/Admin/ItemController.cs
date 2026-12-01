@@ -667,6 +667,18 @@ namespace Universal_server.Controllers.Admin
             return uploadResult.SecureUrl.ToString();
         }
 
+        [HttpPut("updateUpcSku")]
+        public async Task<IActionResult> updateUpcSku([FromBody] UpdateUpcSku model)
+        {
+            if (!ModelState.IsValid) return BadRequest(ModelState);
+            var item = await db.Items.FindAsync(model.ItemId);
+            if (item == null) return NotFound("Item not found");
+            item.SKU = model.sku;
+            item.UPC = model.upc;
+            await db.SaveChangesAsync();
+            return Ok(item);
+        }
+
 
 
 
@@ -1622,4 +1634,11 @@ public class ScrapeItemModel
     public decimal? width { get; set; }
     public decimal? deepEqual { get; set; }
     public decimal? weight { get; set; }
+}
+
+public class UpdateUpcSku
+{
+    public int ItemId { get; set; }
+    public string? sku { get; set; }
+    public string? upc { get; set; }
 }
