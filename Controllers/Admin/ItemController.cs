@@ -1250,6 +1250,7 @@ namespace Universal_server.Controllers.Admin
                 inv.ItemConditionId = model.ItemConditionId;
                 inv.SitePrice = model.invPrice.ToString();
                 inv.QtyPublished = model.Qty;
+                inv.Size_id = model.sizeId;
                 inv.Business_id = model.BusinessId;
                 inv.Insert_on = DateTime.UtcNow;
             }

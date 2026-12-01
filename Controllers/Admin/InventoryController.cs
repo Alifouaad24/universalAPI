@@ -251,6 +251,9 @@ namespace Universal_server.Controllers.Admin
             if (dto.Details != null)
                 invRec.Item.ItemDetails = dto.Details;
 
+            if (dto.sizeId.HasValue)
+                invRec.Size_id = dto.sizeId;
+
             // -------- الأسعار --------
             if (dto.ItemPrice.HasValue)
                 invRec.Item.BasePrice = dto.ItemPrice.Value; // عدّل لو العمود decimal مو string
@@ -721,6 +724,7 @@ public class UpdateInventoryDto
     public int? CategoryId { get; set; }
     public int? ItemConditionId { get; set; }
     public int? qty { get; set; }
+    public int? sizeId { get; set; }
     public string? Description { get; set; }
     public string? Details { get; set; }
     public string? upc { get; set; }

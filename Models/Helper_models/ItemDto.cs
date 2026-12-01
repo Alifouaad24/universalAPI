@@ -23,6 +23,7 @@ namespace Universal_server.Models.Helper_models
         public decimal BasePrice { get; set; }
         public int? CurrencyId { get; set; }
         public int? BrandId { get; set; }
+        public int? sizeId { get; set; }
         public int? ItemConditionId { get; set; }
         public int? Qty { get; set; }
         public decimal? invPrice { get; set; }
