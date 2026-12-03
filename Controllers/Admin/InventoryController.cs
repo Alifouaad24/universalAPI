@@ -287,6 +287,34 @@ namespace Universal_server.Controllers.Admin
                 }
             }
 
+
+            int? finalBrandId = null;
+            if (dto.brand != null)
+            {
+                var brand = await dbContext.CarBrands.Where(b => b.CarBrandName.Trim() == dto.brand.Trim()).FirstOrDefaultAsync();
+                if (brand == null)
+                {
+                    if (dto.brand.Contains("Shop "))
+                    {
+                        dto.brand.Replace("Shop ", "");
+                    }
+
+                    var newBrand = new CarBrand
+                    {
+                        CarBrandName = dto.brand,
+                    };
+                    await dbContext.CarBrands.AddAsync(newBrand);
+                    await dbContext.SaveChangesAsync();
+                    finalBrandId = newBrand.CarBrandId;
+                }
+                else
+                {
+                    finalBrandId = brand.CarBrandId;
+                }
+            }
+
+            invRec.Item.CarBrandId = finalBrandId;
+
             await dbContext.SaveChangesAsync();
 
             return Ok(invRec);
@@ -729,6 +757,7 @@ public class UpdateInventoryDto
     public string? Details { get; set; }
     public string? upc { get; set; }
     public string? sku { get; set; }
+    public string? brand { get; set; }
 
     public decimal? ItemPrice { get; set; }       // سعر الايتم
     public decimal? WarehousePrice { get; set; }  // سعر المخزن

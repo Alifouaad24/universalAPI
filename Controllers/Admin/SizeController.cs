@@ -25,12 +25,17 @@ namespace Universal_server.Controllers.Admin
         [HttpPost]
         public async Task<IActionResult> AddNewSize(string size, int categoryId)
         {
-            var checkSize = await db.Sizes.Where(s => s.Description.Trim().ToLower() == size.ToLower()).ToListAsync();
-            if (checkSize != null) return Ok(checkSize);
+            var checkSize = await db.Sizes
+                .Where(s => s.Description.Trim().ToLower() == size.Trim().ToLower())
+                .Where(s => s.Category_id == categoryId)
+                .FirstOrDefaultAsync();
+
+            if (checkSize != null)
+                return Ok(checkSize);
 
             var newSize = new Universal_server.Models.Size
             {
-                Description = size,
+                Description = size.Trim(),
                 Category_id = categoryId
             };
 
@@ -39,6 +44,6 @@ namespace Universal_server.Controllers.Admin
 
             return Ok(newSize);
         }
-    
+
     }
 }
