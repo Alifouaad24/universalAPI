@@ -1206,81 +1206,153 @@ namespace Universal_server.Controllers.Admin
         [HttpPut("{id}")]
         public async Task<IActionResult> UpdateItem(int id, [FromBody] ItemDto model)
         {
-            if (!ModelState.IsValid) return BadRequest(ModelState);
+            if (!ModelState.IsValid)
+                return BadRequest(ModelState);
 
-            var item = await db.Items
-                .Include(i => i.Images)
-                .FirstOrDefaultAsync(i => i.ItemId == id);
-
-            if (item == null) return NotFound("Item not found");
-
-            item.ItemDescription = model.ItemDescription;
-            item.ItemDetails = model.ItemDetails;
-            item.SKU = model.sku;
-            item.UPC = model.upc;
-            item.InternetId = model.InternetId;
-            item.BasePrice = model.BasePrice;
-            item.CategoryId = model.CategoryId;
-            item.SizeId = model.SizeId;
-            item.UnitId = model.UnitId;
-            item.PlatformId = model.PlatformId;
-            item.ColorId = model.ColorId;
-            item.CurrencyId = model.CurrencyId;
-            item.UnitValue = model.UnitValue;
-            item.Model = model.Model;
-            item.Height = model.Height;
-            item.Width = model.Width;
-            item.Length = model.Length;
-            item.CarBrandId = model.BrandId;
-
-            if ((!item.SKU.IsNullOrEmpty() || !item.UPC.IsNullOrEmpty())
-                    && !item.ItemDescription.IsNullOrEmpty() && !item.ItemDetails.IsNullOrEmpty()
-                    && item.Images.Count() > 0 && item.CategoryId.HasValue && item.BasePrice != null)
+            try
             {
-                item.IsComplated = true;
-            }
+                var item = await db.Items
+                    .Include(i => i.Images)
+                    .FirstOrDefaultAsync(i => i.ItemId == id);
 
-            await db.SaveChangesAsync();
+                if (item == null)
+                    return NotFound("Item not found");
 
-            // --- حذف الصور المطلوب حذفها ---
-            if (model.DeletedImageIds != null && model.DeletedImageIds.Count > 0)
-            {
-                var imagesToDelete = item.Images
-                    .Where(img => model.DeletedImageIds.Contains(img.ItemImageId))
-                    .ToList();
+                // Update item only when a new value is provided
+                if (model.ItemDescription != null)
+                    item.ItemDescription = model.ItemDescription;
 
-                if (imagesToDelete.Any())
+                if (model.ItemDetails != null)
+                    item.ItemDetails = model.ItemDetails;
+
+                if (model.sku != null)
+                    item.SKU = model.sku;
+
+                if (model.upc != null)
+                    item.UPC = model.upc;
+
+                if (model.InternetId != null)
+                    item.InternetId = model.InternetId;
+
+                if (model.BasePrice.HasValue)
+                    item.BasePrice = model.BasePrice.Value;
+
+                if (model.CategoryId.HasValue)
+                    item.CategoryId = model.CategoryId;
+
+                if (model.SizeId.HasValue)
+                    item.SizeId = model.SizeId;
+
+                if (model.UnitId.HasValue)
+                    item.UnitId = model.UnitId;
+
+                if (model.PlatformId.HasValue)
+                    item.PlatformId = model.PlatformId;
+
+                if (model.ColorId.HasValue)
+                    item.ColorId = model.ColorId;
+
+                if (model.CurrencyId.HasValue)
+                    item.CurrencyId = model.CurrencyId;
+
+                if (model.UnitValue.HasValue)
+                    item.UnitValue = model.UnitValue;
+
+                if (model.Model != null)
+                    item.Model = model.Model;
+
+                if (model.Height.HasValue)
+                    item.Height = model.Height;
+
+                if (model.Width.HasValue)
+                    item.Width = model.Width;
+
+                if (model.Length.HasValue)
+                    item.Length = model.Length;
+
+                if (model.BrandId.HasValue)
+                    item.CarBrandId = model.BrandId;
+
+                // Check completion
+                if ((!string.IsNullOrEmpty(item.SKU) ||
+                     !string.IsNullOrEmpty(item.UPC))
+                    && !string.IsNullOrEmpty(item.ItemDescription)
+                    && !string.IsNullOrEmpty(item.ItemDetails)
+                    && item.Images.Any()
+                    && item.CategoryId.HasValue
+                    && item.BasePrice != null)
                 {
+                    item.IsComplated = true;
+                }
+
+                // Delete selected images
+                if (model.DeletedImageIds?.Any() == true)
+                {
+                    var imagesToDelete = item.Images
+                        .Where(img => model.DeletedImageIds.Contains(img.ItemImageId))
+                        .ToList();
+
                     db.ItemImages.RemoveRange(imagesToDelete);
+                }
+
+                await db.SaveChangesAsync();
+
+                // Update inventory only if inventory data was provided
+                var hasInventoryData =
+                    model.invPrice.HasValue ||
+                    model.Qty.HasValue ||
+                    model.ItemConditionId.HasValue ||
+                    model.SizeId.HasValue;
+
+                if (hasInventoryData)
+                {
+                    var inv = await db.Inventories
+                        .FirstOrDefaultAsync(i => i.ItemId == item.ItemId);
+
+                    if (inv != null)
+                    {
+                        if (model.ItemConditionId.HasValue)
+                            inv.ItemConditionId = model.ItemConditionId;
+
+                        if (model.invPrice.HasValue)
+                            inv.SitePrice = model.invPrice.Value.ToString(
+                                System.Globalization.CultureInfo.InvariantCulture);
+
+                        if (model.Qty.HasValue)
+                            inv.QtyPublished = model.Qty;
+
+                        if (model.SizeId.HasValue)
+                            inv.Size_id = model.SizeId;
+
+                        if (model.BusinessId.HasValue)
+                            inv.Business_id = model.BusinessId;
+
+                        inv.Insert_on = DateTime.UtcNow;
+                    }
+                    else
+                    {
+                        if (!model.BusinessId.HasValue)
+                            return BadRequest("BusinessId is required to create inventory.");
+
+                        var newInv = new Inventory
+                        {
+                            ItemId = item.ItemId,
+                            SitePrice = model.invPrice?.ToString(
+                                System.Globalization.CultureInfo.InvariantCulture),
+                            QtyPublished = model.Qty,
+                            Business_id = model.BusinessId,
+                            ItemConditionId = model.ItemConditionId,
+                            Size_id = model.SizeId,
+                            Insert_on = DateTime.UtcNow
+                        };
+
+                        await db.Inventories.AddAsync(newInv);
+                    }
+
                     await db.SaveChangesAsync();
                 }
-            }
 
-            var inv = await db.Inventories.Where(i => i.ItemId == item.ItemId).FirstOrDefaultAsync();
-            if (inv != null)
-            {
-                inv.ItemConditionId = model.ItemConditionId;
-                inv.SitePrice = model.invPrice.ToString();
-                inv.QtyPublished = model.Qty;
-                inv.Size_id = model.sizeId;
-                inv.Business_id = model.BusinessId;
-                inv.Insert_on = DateTime.UtcNow;
-            }
-            else
-            {
-                var newInv = new Inventory
-                {
-                    ItemId = item.ItemId,
-                    SitePrice = model.invPrice.ToString(),
-                    QtyPublished = model.Qty,
-                    Business_id = model.BusinessId,
-                    ItemConditionId = model.ItemConditionId
-                };
-
-                await db.Inventories.AddAsync(newInv);
-            }
-            await db.SaveChangesAsync();
-            var updatedItem = await db.Items
+                var updatedItem = await db.Items
                     .Include(i => i.Images)
                     .Include(i => i.Platform)
                     .Include(i => i.Unit)
@@ -1289,7 +1361,17 @@ namespace Universal_server.Controllers.Admin
                     .Include(i => i.Currency)
                     .FirstOrDefaultAsync(i => i.ItemId == id);
 
-            return Ok(updatedItem);
+                return Ok(updatedItem);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new
+                {
+                    message = "Failed to update item",
+                    error = ex.Message,
+                    innerError = ex.InnerException?.Message
+                });
+            }
         }
 
         [HttpPost("UploadImages")]
