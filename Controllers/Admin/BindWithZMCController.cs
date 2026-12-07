@@ -419,7 +419,7 @@ namespace Universal_server.Controllers.Admin
                     {
                         var normalized = cityName.ToLower();
                         city = await db.Cities
-                            .FirstOrDefaultAsync(c => c.Description.Trim().ToLower() == normalized);
+                            .FirstOrDefaultAsync(c => c.Zmc_CityName.Trim().ToLower() == normalized);
 
                         if (city == null)
                         {

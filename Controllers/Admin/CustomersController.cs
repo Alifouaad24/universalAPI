@@ -183,7 +183,7 @@ namespace AinAlfahd.Areas.Admin.APIs
         {
             if (!ModelState.IsValid) return BadRequest(ModelState);
 
-            var existCustomer = await dbContext.GlobalCustomers
+            var existCustomer = await dbContext.GlobalCustomers.Include(c => c.Address).ThenInclude(a => a.City)
                 .Where(c => c.CustomerMobile == model.CustomerMobile)
                 .FirstOrDefaultAsync();
 
@@ -217,6 +217,7 @@ namespace AinAlfahd.Areas.Admin.APIs
                 {
                     existCustomer.customerCode = await GenerateCustomerCode(
                         existCustomer.CustomerName,
+                        existCustomer.Address?.FirstOrDefault().City.Zmc_CityId.ToString() ?? "",
                         existCustomer.CustomerMobile,
                         existCustomer.CustomerEmail,
                         null);
@@ -282,12 +283,14 @@ namespace AinAlfahd.Areas.Admin.APIs
 
             if (model.generateCode)
             {
-                // العنوان لـ ZMC: أول شي متوفر من Line_1 / LandMark
-                var zmcAddress = model.Address?.Line_1;
+                var zmcAddress = model.Address?.LandMark;
                 if (string.IsNullOrWhiteSpace(zmcAddress)) zmcAddress = model.Address?.LandMark;
+
+                var ZmcCity = await dbContext.Cities.FindAsync(model.Address?.CityId);
 
                 customer.customerCode = await GenerateCustomerCode(
                     customer.CustomerName,
+                    ZmcCity.Zmc_CityId,
                     customer.CustomerMobile,
                     customer.CustomerEmail,
                     zmcAddress);
@@ -302,7 +305,7 @@ namespace AinAlfahd.Areas.Admin.APIs
         /// ينشئ الزبون على ZMC ويرجّع كودو.
         /// إذا فشل ZMC، الزبون بينحفظ عندنا عادي بدون كود (null)، والسبب بينكتب باللوغ.
         /// </summary>
-        private async Task<string?> GenerateCustomerCode(string? name, string? mobile, string? email, string? address)
+        private async Task<string?> GenerateCustomerCode(string? name, string? mobile, string cityId, string? email, string? address)
         {
             if (string.IsNullOrWhiteSpace(name)) return null;
 
@@ -311,6 +314,7 @@ namespace AinAlfahd.Areas.Admin.APIs
                 phone: mobile,
                 email: email,
                 address: address,
+                zmcCityId: null,
                 ct: HttpContext.RequestAborted);
 
             if (!result.Success || result.CustomerCode == null)

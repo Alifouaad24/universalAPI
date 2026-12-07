@@ -74,6 +74,14 @@ builder.Services.AddScoped<GenerateToken>();
 builder.Services.AddScoped<GenerateRandomPassword>();
 
 
+builder.Services.AddMemoryCache();
+
+builder.Services.Configure<ZmcOptions>(
+    builder.Configuration.GetSection("Zmc"));
+
+builder.Services.AddSingleton<ZmcService>();
+
+
 // firebase init
 var firebaseCredentialsPath = builder.Configuration["Firebase:CredentialsPath"];
 if (string.IsNullOrWhiteSpace(firebaseCredentialsPath))

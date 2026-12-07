@@ -10,6 +10,8 @@ namespace Universal_server.Models
         public int CityId { get; set; }
 
         public string? Description { get; set; }
+        public string? Zmc_CityName { get; set; }
+        public string? Zmc_CityId { get; set; }
 
         [ForeignKey(nameof(Country))]
         public int? CountryId { get; set; }

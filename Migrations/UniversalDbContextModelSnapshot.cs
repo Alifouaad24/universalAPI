@@ -1188,6 +1188,12 @@ namespace Universal_server.Migrations
                     b.Property<int?>("IsNorth")
                         .HasColumnType("int");
 
+                    b.Property<string>("Zmc_CityId")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Zmc_CityName")
+                        .HasColumnType("nvarchar(max)");
+
                     b.HasKey("CityId");
 
                     b.HasIndex("CountryId");

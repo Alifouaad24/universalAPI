@@ -1297,60 +1297,52 @@ namespace Universal_server.Controllers.Admin
 
                 await db.SaveChangesAsync();
 
-                // Update inventory only if inventory data was provided
-                var hasInventoryData =
-                    model.invPrice.HasValue ||
-                    model.Qty.HasValue ||
-                    model.ItemConditionId.HasValue ||
-                    model.SizeId.HasValue;
 
-                if (hasInventoryData)
+                var inv = await db.Inventories
+                    .FirstOrDefaultAsync(i => i.ItemId == item.ItemId);
+
+                if (inv != null)
                 {
-                    var inv = await db.Inventories
-                        .FirstOrDefaultAsync(i => i.ItemId == item.ItemId);
+                    if (model.ItemConditionId.HasValue)
+                        inv.ItemConditionId = model.ItemConditionId;
 
-                    if (inv != null)
-                    {
-                        if (model.ItemConditionId.HasValue)
-                            inv.ItemConditionId = model.ItemConditionId;
+                    if (model.invPrice.HasValue)
+                        inv.SitePrice = model.invPrice.Value.ToString(
+                            System.Globalization.CultureInfo.InvariantCulture);
 
-                        if (model.invPrice.HasValue)
-                            inv.SitePrice = model.invPrice.Value.ToString(
-                                System.Globalization.CultureInfo.InvariantCulture);
+                    if (model.Qty.HasValue)
+                        inv.QtyPublished = model.Qty;
 
-                        if (model.Qty.HasValue)
-                            inv.QtyPublished = model.Qty;
+                    if (model.SizeId.HasValue)
+                        inv.Size_id = model.SizeId;
 
-                        if (model.SizeId.HasValue)
-                            inv.Size_id = model.SizeId;
+                    if (model.BusinessId.HasValue)
+                        inv.Business_id = model.BusinessId;
 
-                        if (model.BusinessId.HasValue)
-                            inv.Business_id = model.BusinessId;
-
-                        inv.Insert_on = DateTime.UtcNow;
-                    }
-                    else
-                    {
-                        if (!model.BusinessId.HasValue)
-                            return BadRequest("BusinessId is required to create inventory.");
-
-                        var newInv = new Inventory
-                        {
-                            ItemId = item.ItemId,
-                            SitePrice = model.invPrice?.ToString(
-                                System.Globalization.CultureInfo.InvariantCulture),
-                            QtyPublished = model.Qty,
-                            Business_id = model.BusinessId,
-                            ItemConditionId = model.ItemConditionId,
-                            Size_id = model.SizeId,
-                            Insert_on = DateTime.UtcNow
-                        };
-
-                        await db.Inventories.AddAsync(newInv);
-                    }
-
-                    await db.SaveChangesAsync();
+                    inv.Insert_on = DateTime.UtcNow;
                 }
+                else
+                {
+                    if (!model.BusinessId.HasValue)
+                        return BadRequest("BusinessId is required to create inventory.");
+
+                    var newInv = new Inventory
+                    {
+                        ItemId = item.ItemId,
+                        SitePrice = model.invPrice?.ToString(
+                            System.Globalization.CultureInfo.InvariantCulture),
+                        QtyPublished = model.Qty,
+                        Business_id = model.BusinessId,
+                        ItemConditionId = model.ItemConditionId,
+                        Size_id = model.SizeId,
+                        Insert_on = DateTime.UtcNow
+                    };
+
+                    await db.Inventories.AddAsync(newInv);
+                }
+
+                await db.SaveChangesAsync();
+
 
                 var updatedItem = await db.Items
                     .Include(i => i.Images)
