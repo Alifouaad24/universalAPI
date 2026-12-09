@@ -31,7 +31,7 @@ namespace AinAlfahd.Areas.Admin.APIs
         string apiKey;
         string apiSecret;
         private readonly ZmcService zmcService;
-        public CustomersController(MasterDBContext db, ICustomer icustomer1, UniversalDbContext dbContext, IConfiguration configuration, 
+        public CustomersController(MasterDBContext db, ICustomer icustomer1, UniversalDbContext dbContext, IConfiguration configuration,
             UserManager<IdentityUserData> userManager, ZmcService zmcService)
         {
             this.db = db;
@@ -41,7 +41,7 @@ namespace AinAlfahd.Areas.Admin.APIs
             apiKey = configuration["Claoudinary:apiKey"];
             apiSecret = configuration["Claoudinary:apiSecret"];
 
-            this.configuration = configuration;    // ← كان ناقص (هاد سبب warning الـ configuration)
+            this.configuration = configuration;
             this.zmcService = zmcService;
             cloudinary = new Cloudinary(new Account(
                 cloudName,
@@ -161,34 +161,93 @@ namespace AinAlfahd.Areas.Admin.APIs
 
 
         // ===================================================================
-        // 1) بالكونترولر: ضيف ZmcService للـ constructor
+        // ZMC
         // ===================================================================
-        //
-        //   using Universal_server.Services;
-        //
-        //   private readonly ZmcService zmcService;
-        //
-        //   public CustomersController(UniversalDbContext dbContext, ZmcService zmcService /* + باقي الخدمات عندك */)
-        //   {
-        //       this.dbContext = dbContext;
-        //       this.zmcService = zmcService;
-        //   }
-        //
-        // ===================================================================
-        // 2) بدّل AddCustomer و GenerateCustomerCode بهدول
-        // ===================================================================
+
+        // نتيجة استدعاء ZMC
+        public record ZmcResult(bool Success, string? Code, string? Error);
+
+        /// <summary>
+        /// ينشئ الزبون على ZMC ويرجّع النتيجة (نجاح + كود، أو فشل + سبب الخطأ).
+        /// ما بيرمي استثناء، وسبب الفشل الحقيقي من ZMC بيوصل للواجهة.
+        /// </summary>
+        private async Task<ZmcResult> TryGenerateCustomerCode(
+            string? name, string? zmcCityId, string? mobile, string? email, string? address)
+        {
+            if (string.IsNullOrWhiteSpace(name))
+                return new ZmcResult(false, null, "اسم الزبون مطلوب لإضافته إلى ZMC");
+
+            try
+            {
+                var result = await zmcService.CreateCustomerAsync(
+                    name: name,
+                    phone: mobile,
+                    email: email,
+                    address: address,
+                    // إذا كان نوع zmcCityId بالسيرفس int? استبدل السطر بـ:
+                    // zmcCityId: int.TryParse(zmcCityId, out var cid) ? cid : null,
+                    zmcCityId: string.IsNullOrWhiteSpace(zmcCityId) ? null : zmcCityId,
+                    ct: HttpContext.RequestAborted);
+
+                if (!result.Success || string.IsNullOrWhiteSpace(result.CustomerCode))
+                {
+                    Console.WriteLine($"[ZMC] Could not create customer '{name}': {result.Error}");
+                    return new ZmcResult(false, null, result.Error ?? "لم يُرجع نظام ZMC كوداً للزبون");
+                }
+
+                return new ZmcResult(true, result.CustomerCode, null);
+            }
+            catch (HttpRequestException ex)
+            {
+                return new ZmcResult(false, null, $"تعذّر الاتصال بنظام ZMC: {ex.Message}");
+            }
+            catch (TaskCanceledException)
+            {
+                return new ZmcResult(false, null, "انتهت مهلة الاتصال بنظام ZMC");
+            }
+            catch (Exception ex)
+            {
+                return new ZmcResult(false, null, $"فشل إضافة الزبون إلى ZMC: {ex.Message}");
+            }
+        }
 
         [HttpPost]
         public async Task<IActionResult> AddCustomer([FromBody] GlobalCustomerDto model)
         {
             if (!ModelState.IsValid) return BadRequest(ModelState);
 
-            var existCustomer = await dbContext.GlobalCustomers.Include(c => c.Address).ThenInclude(a => a.City)
+            var existCustomer = await dbContext.GlobalCustomers
+                .Include(c => c.Address).ThenInclude(a => a.City)
                 .Where(c => c.CustomerMobile == model.CustomerMobile)
                 .FirstOrDefaultAsync();
 
+            // =====================================================================
+            // زبون موجود
+            // =====================================================================
             if (existCustomer != null)
             {
+                // 1) ZMC أولاً — إذا فشل منرجع الخطأ وما منلمس الداتا بيز
+                string? newCode = null;
+                if (model.generateCode && string.IsNullOrWhiteSpace(existCustomer.customerCode))
+                {
+                    var zmcCityId = existCustomer.Address?.FirstOrDefault()?.City?.Zmc_CityId.ToString() ?? "";
+
+                    var zmc = await TryGenerateCustomerCode(
+                        existCustomer.CustomerName,
+                        zmcCityId,
+                        existCustomer.CustomerMobile,
+                        existCustomer.CustomerEmail,
+                        null);
+
+                    if (!zmc.Success)
+                        return BadRequest(new { success = false, msg = zmc.Error });
+
+                    newCode = zmc.Code;
+                }
+
+                // 2) نجح ZMC (أو ما كان مطلوب) → نحدّث الداتا بيز ضمن transaction واحدة
+                await using var tx = await dbContext.Database.BeginTransactionAsync();
+
                 var bus_cust = await dbContext.Buseness_Customers
                     .Where(bc => bc.GlobalCustomerId == existCustomer.GlobalCustomerId)
                     .ToListAsync();
@@ -212,118 +271,120 @@ namespace AinAlfahd.Areas.Admin.APIs
                     }
                 }
 
-                // زبون قديم بدون كود → منجيبلو كود من ZMC
-                if (model.generateCode && string.IsNullOrWhiteSpace(existCustomer.customerCode))
-                {
-                    existCustomer.customerCode = await GenerateCustomerCode(
-                        existCustomer.CustomerName,
-                        existCustomer.Address?.FirstOrDefault().City.Zmc_CityId.ToString() ?? "",
-                        existCustomer.CustomerMobile,
-                        existCustomer.CustomerEmail,
-                        null);
-                }
+                if (newCode != null)
+                    existCustomer.customerCode = newCode;
 
                 await dbContext.SaveChangesAsync();
+                await tx.CommitAsync();
 
                 return Ok(new
                 {
+                    success = true,
                     msg = "Customer Binded With Business Successfuly ...",
                     customerCode = existCustomer.customerCode
                 });
             }
 
-            var customer = new GlobalCustomer
-            {
-                CustomerName = model.CustomerName,
-                CustomerMobile = model.CustomerMobile,
-                CustomerEmail = model.CustomerEmail,
-                Country_id = model.Country_id,
-                Insert_on = DateOnly.FromDateTime(DateTime.Now),
-                Insert_by = "",
-                visible = true
-            };
+            // =====================================================================
+            // زبون جديد
+            // =====================================================================
 
-            await dbContext.GlobalCustomers.AddAsync(customer);
-            await dbContext.SaveChangesAsync();
-
-            if (model.Address != null)
-            {
-                var address = new Address
-                {
-                    Line_1 = model.Address.Line_1,
-                    Line_2 = model.Address.Line_2,
-                    StateId = model.Address.StateId,
-                    Post_code = model.Address.Post_code,
-                    CityId = model.Address.CityId,
-                    AreaId = model.Address.AreaId,
-                    CountryId = model.Address.CountryId,
-                    Land_Mark = model.Address.LandMark,
-                    Us_City = model.Address.Us_City,
-                    Insert_on = DateOnly.FromDateTime(DateTime.Now),
-                    visible = true,
-                    GlobalCustomerId = customer.GlobalCustomerId,
-                    Insert_by = ""
-                };
-                await dbContext.Addresses.AddAsync(address);
-                await dbContext.SaveChangesAsync();
-            }
-
-            if (model.BusinessesIds != null && model.BusinessesIds.Count > 0)
-            {
-                foreach (var middleId in model.BusinessesIds)
-                {
-                    await dbContext.Buseness_Customers.AddAsync(new Buseness_Customer
-                    {
-                        Business_id = middleId,
-                        GlobalCustomerId = customer.GlobalCustomerId,
-                        IsOwner = false,
-                    });
-                }
-            }
-
+            // 1) ZMC أولاً
+            string? customerCode = null;
             if (model.generateCode)
             {
-                var zmcAddress = model.Address?.LandMark;
-                if (string.IsNullOrWhiteSpace(zmcAddress)) zmcAddress = model.Address?.LandMark;
+                if (model.Address?.CityId == null)
+                    return BadRequest(new { success = false, msg = "يجب تحديد المدينة لإضافة الزبون إلى ZMC" });
 
-                var ZmcCity = await dbContext.Cities.FindAsync(model.Address?.CityId);
+                var zmcCity = await dbContext.Cities.FindAsync(model.Address.CityId);
+                if (zmcCity == null)
+                    return BadRequest(new { success = false, msg = "المدينة المحددة غير موجودة" });
 
-                customer.customerCode = await GenerateCustomerCode(
-                    customer.CustomerName,
-                    ZmcCity.Zmc_CityId,
-                    customer.CustomerMobile,
-                    customer.CustomerEmail,
-                    zmcAddress);
+                var zmc = await TryGenerateCustomerCode(
+                    model.CustomerName,
+                    zmcCity.Zmc_CityId.ToString() ?? "",
+                    model.CustomerMobile,
+                    model.CustomerEmail,
+                    model.Address.LandMark);
+
+                if (!zmc.Success)
+                    return BadRequest(new { success = false, msg = zmc.Error });
+
+                customerCode = zmc.Code;
             }
 
-            await dbContext.SaveChangesAsync();
-
-            return Ok(customer);
-        }
-
-        /// <summary>
-        /// ينشئ الزبون على ZMC ويرجّع كودو.
-        /// إذا فشل ZMC، الزبون بينحفظ عندنا عادي بدون كود (null)، والسبب بينكتب باللوغ.
-        /// </summary>
-        private async Task<string?> GenerateCustomerCode(string? name, string? mobile, string cityId, string? email, string? address)
-        {
-            if (string.IsNullOrWhiteSpace(name)) return null;
-
-            var result = await zmcService.CreateCustomerAsync(
-                name: name,
-                phone: mobile,
-                email: email,
-                address: address,
-                zmcCityId: null,
-                ct: HttpContext.RequestAborted);
-
-            if (!result.Success || result.CustomerCode == null)
+            // 2) نجح ZMC → نضيف للداتا بيز ضمن transaction واحدة
+            await using var transaction = await dbContext.Database.BeginTransactionAsync();
+            try
             {
-                Console.WriteLine($"[ZMC] Could not generate customer code for '{name}': {result.Error}");
-                return null;
-            }
+                var customer = new GlobalCustomer
+                {
+                    CustomerName = model.CustomerName,
+                    CustomerMobile = model.CustomerMobile,
+                    CustomerEmail = model.CustomerEmail,
+                    Country_id = model.Country_id,
+                    customerCode = customerCode,
+                    Insert_on = DateOnly.FromDateTime(DateTime.Now),
+                    Insert_by = "",
+                    visible = true
+                };
 
-            return result.CustomerCode;
+                await dbContext.GlobalCustomers.AddAsync(customer);
+                await dbContext.SaveChangesAsync(); // لنحصل على GlobalCustomerId
+
+                if (model.Address != null)
+                {
+                    await dbContext.Addresses.AddAsync(new Address
+                    {
+                        Line_1 = model.Address.Line_1,
+                        Line_2 = model.Address.Line_2,
+                        StateId = model.Address.StateId,
+                        Post_code = model.Address.Post_code,
+                        CityId = model.Address.CityId,
+                        AreaId = model.Address.AreaId,
+                        CountryId = model.Address.CountryId,
+                        Land_Mark = model.Address.LandMark,
+                        Us_City = model.Address.Us_City,
+                        Insert_on = DateOnly.FromDateTime(DateTime.Now),
+                        visible = true,
+                        GlobalCustomerId = customer.GlobalCustomerId,
+                        Insert_by = ""
+                    });
+                }
+
+                if (model.BusinessesIds != null && model.BusinessesIds.Count > 0)
+                {
+                    foreach (var middleId in model.BusinessesIds)
+                    {
+                        await dbContext.Buseness_Customers.AddAsync(new Buseness_Customer
+                        {
+                            Business_id = middleId,
+                            GlobalCustomerId = customer.GlobalCustomerId,
+                            IsOwner = false,
+                        });
+                    }
+                }
+
+                await dbContext.SaveChangesAsync();
+                await transaction.CommitAsync();
+
+                return Ok(customer);
+            }
+            catch (Exception ex)
+            {
+                await transaction.RollbackAsync();
+
+                // انتبه: الزبون صار موجود بـ ZMC بس ما انحفظ عندك.
+                Console.WriteLine($"[ZMC] Customer created on ZMC with code '{customerCode}' but DB save failed: {ex.Message}");
+
+                return StatusCode(500, new
+                {
+                    success = false,
+                    msg = "تمت إضافة الزبون إلى ZMC لكن فشل حفظه في قاعدة البيانات",
+                    customerCode,
+                    error = ex.Message
+                });
+            }
         }
 
 
