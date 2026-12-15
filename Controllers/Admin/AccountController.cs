@@ -97,6 +97,7 @@ namespace Universal_server.Controllers.Admin
 
             var user = new IdentityUserData
             {
+                GlobalCustomerId = model.customerId,
                 UserName = model.UserName,
                 Email = model.Email
             };
@@ -296,6 +297,7 @@ namespace Universal_server.Controllers.Admin
             {
                 message = "Login successful",
                 user = user,
+                roles = roles,
                 token = token,
                 businesses = businesses
             });
@@ -359,10 +361,12 @@ namespace Universal_server.Controllers.Admin
                 return NotFound($"Business with ID {businessId} was not found.");
             }
 
-            var usersQuery = _userManager.Users.Include(u => u.UsersBusinesses).ThenInclude(ub => ub.Business).AsQueryable();
+            var usersQuery = _userManager.Users.Include(u => u.UsersBusinesses).ThenInclude(ub => ub.Business)
+                .Include(u => u.GlobalCustomer)
+                .AsQueryable();
 
             if (!string.IsNullOrEmpty(business.Role) &&
-                business.Role.Contains("Manager"))
+                !business.Role.Contains("Manager"))
             {
                 usersQuery = usersQuery.Where(u => u.UsersBusinesses.Any(ub => ub.Business_id == businessId));
             }
@@ -378,7 +382,7 @@ namespace Universal_server.Controllers.Admin
                 result.Add(new
                 {
                     user.Id,
-                    user.UserName,
+                    user.GlobalCustomer.CustomerName,
                     user.Email,
                     Roles = roles,
 

@@ -216,6 +216,99 @@ namespace Universal_server.Controllers.Admin
         }
 
 
+        [HttpGet("SheinProductIdSearchByBing")]
+        public async Task<IActionResult> SheinProductIdSearchByBing(
+ [FromQuery] string searchTerm,
+ [FromQuery] string market = "en-US",
+ [FromQuery] string country = "us",
+ [FromQuery] string language = "en",
+ [FromQuery] string currency = "usd",
+ CancellationToken cancellationToken = default)
+        {
+            if (string.IsNullOrWhiteSpace(searchTerm))
+                return BadRequest("search_term is required");
+
+            var apiKey = _configuration["BingScraper:ApiKey"];
+            if (string.IsNullOrWhiteSpace(apiKey))
+                return StatusCode(500, new { message = "API key is not configured on the server" });
+
+            var client = _httpClientFactory.CreateClient();
+            client.DefaultRequestHeaders.Add("API-Key", apiKey);
+
+            var searchUrl = $"https://bing-scraper.omkar.cloud/bing/web" +
+                            $"?query={Uri.EscapeDataString(searchTerm)}" +
+                            $"&market={Uri.EscapeDataString(market)}";
+
+            try
+            {
+                var response = await client.GetAsync(searchUrl, cancellationToken);
+                var content = await response.Content.ReadAsStringAsync(cancellationToken);
+
+                if (!response.IsSuccessStatusCode)
+                {
+                    return StatusCode((int)response.StatusCode, new
+                    {
+                        message = "Failed to fetch search results from Bing scraper",
+                        details = content
+                    });
+                }
+
+                string? productId = null;
+
+                using (var doc = JsonDocument.Parse(content))
+                {
+                    if (!doc.RootElement.TryGetProperty("results", out var results) ||
+                        results.ValueKind != JsonValueKind.Array ||
+                        results.GetArrayLength() == 0)
+                    {
+                        return NotFound(new { message = "No results found for this search term" });
+                    }
+
+                    // رابط منتج SHEIN بينتهي بـ  -p-421445903.html
+                    var regex = new Regex(@"-p-(\d+)\.html", RegexOptions.IgnoreCase);
+
+                    foreach (var result in results.EnumerateArray())
+                    {
+                        if (!result.TryGetProperty("url", out var urlElement)) continue;
+
+                        var url = urlElement.GetString();
+                        if (string.IsNullOrWhiteSpace(url) ||
+                            !url.Contains("shein.", StringComparison.OrdinalIgnoreCase))
+                            continue;
+
+                        var match = regex.Match(url);
+                        if (match.Success)
+                        {
+                            productId = match.Groups[1].Value;
+                            break;
+                        }
+                    }
+                }
+
+                if (string.IsNullOrWhiteSpace(productId))
+                    return NotFound(new { message = "No SHEIN product found in search results" });
+
+                // ===== تنفيذ SheinSearchBYSKU بالرقم اللي طلع =====
+                return await SheinSearchBYSKU(
+                    query: productId,
+                    country: country,
+                    language: language,
+                    currency: currency);
+            }
+            catch (JsonException ex)
+            {
+                return StatusCode(502, new { message = "Invalid JSON returned from search API", error = ex.Message });
+            }
+            catch (HttpRequestException ex)
+            {
+                return StatusCode(502, new { message = "Error contacting external API", error = ex.Message });
+            }
+            catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
+            {
+                return StatusCode(504, new { message = "Request timed out" });
+            }
+        }
+
         [HttpGet("SheinCartProducts")]
         public async Task<IActionResult> SheinCartProducts(
         [FromQuery] string link,
@@ -436,6 +529,9 @@ namespace Universal_server.Controllers.Admin
                 return StatusCode(504, new { message = "Request timed out" });
             }
         }
+
+
+
 
         private static async Task<(bool ok, int status, string body)> SendSheinRequest(
             HttpClient client, string url, string apiKey)

@@ -1804,6 +1804,9 @@ namespace Universal_server.Migrations
                     b.Property<string>("FcmToken")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<int?>("GlobalCustomerId")
+                        .HasColumnType("int");
+
                     b.Property<bool>("LockoutEnabled")
                         .HasColumnType("bit");
 
@@ -1844,6 +1847,8 @@ namespace Universal_server.Migrations
                         .HasColumnType("nvarchar(max)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("GlobalCustomerId");
 
                     b.HasIndex("NormalizedEmail")
                         .HasDatabaseName("EmailIndex");
@@ -4297,6 +4302,15 @@ namespace Universal_server.Migrations
                         .HasForeignKey("BusinessGroupId");
 
                     b.Navigation("BusinessGroup");
+                });
+
+            modelBuilder.Entity("Universal_server.Models.IdentityUserData", b =>
+                {
+                    b.HasOne("Universal_server.Models.GlobalCustomer", "GlobalCustomer")
+                        .WithMany()
+                        .HasForeignKey("GlobalCustomerId");
+
+                    b.Navigation("GlobalCustomer");
                 });
 
             modelBuilder.Entity("Universal_server.Models.Inventory", b =>
