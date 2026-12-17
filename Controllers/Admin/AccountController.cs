@@ -382,7 +382,7 @@ namespace Universal_server.Controllers.Admin
                 result.Add(new
                 {
                     user.Id,
-                    user.GlobalCustomer.CustomerName,
+                    user.GlobalCustomer?.CustomerName,
                     user.Email,
                     Roles = roles,
 

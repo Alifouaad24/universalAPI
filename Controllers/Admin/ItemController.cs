@@ -1563,6 +1563,7 @@ namespace Universal_server.Controllers.Admin
 
 
             checkItem.ItemDetails = model.details;
+            checkItem.UPC = model.upc;
             checkItem.SKU = model.sku ?? checkItem.SKU;
             checkItem.Height = model.height ?? checkItem.Height;
             checkItem.Weight = model.weight ?? checkItem.Weight;

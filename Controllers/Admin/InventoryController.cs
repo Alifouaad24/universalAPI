@@ -422,6 +422,8 @@ namespace Universal_server.Controllers.Admin
             invRec.ItemConditionId = model?.ItemCondition;
             invRec.Product_name = model?.Title;
             invRec.Product_description = model?.Description;
+            invRec.Item.ItemDescription = model?.Title;
+            invRec.Item.ItemDetails = model?.Description;
             invRec.Item.CarBrandId = finalBrandId;
             invRec.QtyPublished = model?.qty;
             invRec.IsProccessedInInventory = model.IsProccessedInInventory;

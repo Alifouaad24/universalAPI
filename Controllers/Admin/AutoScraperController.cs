@@ -218,12 +218,12 @@ namespace Universal_server.Controllers.Admin
 
         [HttpGet("SheinProductIdSearchByBing")]
         public async Task<IActionResult> SheinProductIdSearchByBing(
- [FromQuery] string searchTerm,
- [FromQuery] string market = "en-US",
- [FromQuery] string country = "us",
- [FromQuery] string language = "en",
- [FromQuery] string currency = "usd",
- CancellationToken cancellationToken = default)
+         [FromQuery] string searchTerm,
+         [FromQuery] string market = "en-US",
+         [FromQuery] string country = "us",
+         [FromQuery] string language = "en",
+         [FromQuery] string currency = "usd",
+         CancellationToken cancellationToken = default)
         {
             if (string.IsNullOrWhiteSpace(searchTerm))
                 return BadRequest("search_term is required");
@@ -289,11 +289,36 @@ namespace Universal_server.Controllers.Admin
                     return NotFound(new { message = "No SHEIN product found in search results" });
 
                 // ===== تنفيذ SheinSearchBYSKU بالرقم اللي طلع =====
-                return await SheinSearchBYSKU(
-                    query: productId,
-                    country: country,
-                    language: language,
-                    currency: currency);
+                // ===== طلب التفاصيل مباشرة بالرقم اللي طلع =====
+                var sheinApiKey = _configuration["SheinScraper:ApiKey"];
+                if (string.IsNullOrWhiteSpace(sheinApiKey))
+                    return StatusCode(500, new { message = "Shein API key is not configured on the server" });
+
+                var sheinClient = _httpClientFactory.CreateClient();
+                sheinClient.Timeout = TimeSpan.FromMinutes(3);
+
+                var goodsId = productId;
+
+                var detailsParams = new List<string>
+                {
+                    $"product={Uri.EscapeDataString(goodsId)}",
+                    $"country={Uri.EscapeDataString(country)}",
+                    $"language={Uri.EscapeDataString(language)}",
+                    $"currency={Uri.EscapeDataString(currency)}"
+                };
+
+                var detailsUrl = $"{SheinBaseUrl}/products/details?{string.Join("&", detailsParams)}";
+                var (detailsOk, detailsStatus, detailsBody) = await SendSheinRequest(sheinClient, detailsUrl, sheinApiKey);
+
+                if (!detailsOk)
+                    return StatusCode(detailsStatus, new
+                    {
+                        message = "Failed to fetch product details from Shein scraper",
+                        goodsId,
+                        details = detailsBody
+                    });
+
+                return Content(detailsBody, "application/json");
             }
             catch (JsonException ex)
             {
@@ -311,9 +336,9 @@ namespace Universal_server.Controllers.Admin
 
         [HttpGet("SheinCartProducts")]
         public async Task<IActionResult> SheinCartProducts(
-        [FromQuery] string link,
+         [FromQuery] string link,
          [FromQuery] string language = "ar",
-    [FromQuery] string currency = "USD",
+         [FromQuery] string currency = "USD",
         CancellationToken cancellationToken = default)
         {
             var inddex = link.IndexOf("https");
@@ -455,10 +480,10 @@ namespace Universal_server.Controllers.Admin
             {
                 // ===== 1) البحث بالـ SKU =====
                 var searchParams = new List<string>
-        {
-            $"query={Uri.EscapeDataString(query.Trim())}",
-            $"page={page}"
-        };
+                {
+                    $"query={Uri.EscapeDataString(query.Trim())}",
+                    $"page={page}"
+                };
                 if (!string.IsNullOrWhiteSpace(sort))
                     searchParams.Add($"sort={Uri.EscapeDataString(sort)}");
                 if (minPrice.HasValue)

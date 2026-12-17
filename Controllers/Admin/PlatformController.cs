@@ -177,6 +177,25 @@ namespace Universal_server.Controllers.Admin
 
             return Ok(updatedPlatform);
         }
+
+
+        [HttpDelete("{platformId}")]
+        public async Task<IActionResult> deletePlatform(int platformId)
+        {
+            var platform = await db.Platforms.FindAsync(platformId);
+            if (platform == null) return NotFound("Platform not found");
+
+            var business_platforms = await db.BusinessPlatforms.Where(bp => bp.Platform_id == platformId).ToListAsync();
+            if (business_platforms.Any())
+            {
+                db.BusinessPlatforms.RemoveRange(business_platforms);
+            }
+
+            db.Platforms.Remove(platform);
+            await db.SaveChangesAsync();
+
+            return Ok(platform);
+        }
     }
 }
 
