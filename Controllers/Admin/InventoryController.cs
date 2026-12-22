@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Universal_server.Data;
 using Universal_server.Models;
+using System.ComponentModel.DataAnnotations.Schema;
 
 namespace Universal_server.Controllers.Admin
 {
@@ -47,6 +48,7 @@ namespace Universal_server.Controllers.Admin
                 .Include(i => i.Category)
                 .Include(i => i.Item).ThenInclude(i => i.Images)
                 .Include(i => i.Item).ThenInclude(i => i.CarBrand)
+                .Include(i => i.InventoryPlatformTarrifs)
                 .Where(i => !i.IsSold);
 
             if (!business.Role.IsNullOrEmpty() && !business.Role.Contains("Manager"))
@@ -70,6 +72,7 @@ namespace Universal_server.Controllers.Admin
                 .Include(i => i.Category)
                 .Include(i => i.Item).ThenInclude(i => i.Images)
                 .Include(i => i.Item).ThenInclude(i => i.CarBrand)
+                .Include(i => i.InventoryPlatformTarrifs)
                 .Where(i => i.Item.CategoryId == null || i.ItemCondition == null || i.SitePrice == null)
                 .Where(i => i.Status == null)
                 .Where(i => !i.IsSold);
@@ -94,6 +97,7 @@ namespace Universal_server.Controllers.Admin
                 .Include(i => i.platform)
                 .Include(i => i.Size)
                 .Include(i => i.Category)
+                .Include(i => i.InventoryPlatformTarrifs)
                 .Include(i => i.Item).ThenInclude(i => i.Images)
                 .Include(i => i.Item).ThenInclude(i => i.CarBrand)
                 .Where(i => !i.IsSold);
@@ -126,6 +130,7 @@ namespace Universal_server.Controllers.Admin
                 .Include(i => i.Category)
                 .Include(i => i.Item).ThenInclude(i => i.Images)
                 .Include(i => i.Item).ThenInclude(i => i.CarBrand)
+                .Include(i => i.InventoryPlatformTarrifs)
                 .Where(i => !i.IsSold)
                 .Where(i => i.Item.CategoryId != null)
                 .Where(i => i.ItemConditionId != null)
@@ -149,6 +154,7 @@ namespace Universal_server.Controllers.Admin
                 .Include(i => i.platform)
                 .Include(i => i.Size)
                 .Include(i => i.Category)
+                .Include(i => i.InventoryPlatformTarrifs)
                 .Include(i => i.Item).ThenInclude(i => i.Images)
                 .Include(i => i.Item).ThenInclude(i => i.CarBrand)
                 .Where(i => i.Status.Contains("published"))
@@ -594,7 +600,7 @@ namespace Universal_server.Controllers.Admin
         public async Task<IActionResult> AddItem([FromBody] ToInventory request)
         {
             var inv = await dbContext.Inventories.Where(inv => inv.ItemId == request.ItemId && inv.ItemConditionId == request.ConditionId).FirstOrDefaultAsync();
-            if(inv != null)
+            if (inv != null)
             {
                 inv.QtyPublished = request.Qty;
                 await dbContext.SaveChangesAsync();
@@ -675,98 +681,138 @@ namespace Universal_server.Controllers.Admin
             });
         }
 
-        
+        [HttpPost("AddPriceTarrif")]
+        public async Task<IActionResult> AddPriceTarrif([FromBody] AddPriceTarrif model)
+        {
+            if(!ModelState.IsValid) return BadRequest(ModelState);
+
+            var existingTarrif = await dbContext.InventoryPlatformTarrifs
+                .FirstOrDefaultAsync(t => t.Inventory_id == model.Inventory_id && t.TaarefId == model.TaarefId);
+
+            if (existingTarrif != null)
+            {
+                existingTarrif.Price = model.Price;
+                await dbContext.SaveChangesAsync();
+                return Ok(existingTarrif);
+            }
+
+            var newInvPriceTarrif = new InventoryPlatformTarrif
+            {
+                Inventory_id = model.Inventory_id,
+                TaarefId = model.TaarefId,
+                Price = model.Price
+            };
+            await dbContext.InventoryPlatformTarrifs.AddAsync(newInvPriceTarrif);
+            await dbContext.SaveChangesAsync();
+
+            return Ok(newInvPriceTarrif);
+        }
     }
 }
 
-public class SoldItems
+    public class PlatformInventoryTarrifDto
+    {
+        public int Platform_id { get; set; }
+        public int Inventory_id { get; set; }
+        public decimal Tarrif { get; set; }
+        public int CurrencyId { get; set; }
+    }
+
+    public class SoldItems
+    {
+        public List<OneSoldItems> soldItems { get; set; }
+    }
+
+    public class OneSoldItems
+    {
+        public int invId { get; set; }
+        public int qty { get; set; }
+    }
+
+    public class PriceTitle
+    {
+        public string Price { get; set; }
+        public string Title { get; set; }
+        public int? CategoryId { get; set; }
+    }
+
+    public class CategoryAndSize
+    {
+        public int? CategoryId { get; set; }
+        public int? SizeId { get; set; }
+        public string? sKU { get; set; }
+        public string? upc { get; set; }
+        public string? Title { get; set; }
+        public string? Description { get; set; }
+        public string? price { get; set; }
+        public string? Brand { get; set; }
+        public int? PlatformId { get; set; }
+        public int? ItemCondition { get; set; }
+        public int? qty { get; set; }
+        public bool IsProccessedInInventory { get; set; }
+
+
+    }
+
+    public class DownloadImagesRequest
+    {
+        public List<string> Urls { get; set; } = [];
+
+        public string FolderName { get; set; } = "images";
+    }
+
+    public class TogglePublishOnMarketPlase
+    {
+        public int id { get; set; }
+        public string url { get; set; }
+    }
+
+    public class ManualInventory
+    {
+        public int ItemId { get; set; }
+        public int? SizeId { get; set; }
+        public int? conditionId { get; set; }
+        public int? PlatformId { get; set; }
+        public int? BusinessId { get; set; }
+        public int? CategoryId { get; set; }
+        public int? Qty { get; set; }
+        public decimal? InvPrice { get; set; }
+    }
+
+    public class ToInventory
+    {
+        public int? ItemId { get; set; }
+        public int? ConditionId { get; set; }
+        public string? Price { get; set; }
+        public int? Qty { get; set; }
+        public int? BusinessId { get; set; }
+    }
+
+    public class UpdateInventoryDto
+    {
+        public int? CategoryId { get; set; }
+        public int? ItemConditionId { get; set; }
+        public int? qty { get; set; }
+        public int? sizeId { get; set; }
+        public string? Description { get; set; }
+        public string? Details { get; set; }
+        public string? upc { get; set; }
+        public string? sku { get; set; }
+        public string? brand { get; set; }
+
+        public decimal? ItemPrice { get; set; }       // سعر الايتم
+        public decimal? WarehousePrice { get; set; }  // سعر المخزن
+        public List<string>? ImageUrls { get; set; }  // روابط الصور بعد الرفع
+    }
+
+    public class ImagesForm
+    {
+        public List<IFormFile> Images { get; set; }
+    }
+
+public class AddPriceTarrif
 {
-    public List<OneSoldItems> soldItems { get; set; }
-}
-
-public class OneSoldItems
-{
-    public int invId { get; set; }
-    public int qty { get; set; }
-}
-
-public class PriceTitle
-{
-    public string Price { get; set; }
-    public string Title { get; set; }
-    public int? CategoryId { get; set; }
-}
-
-public class CategoryAndSize
-{
-    public int? CategoryId { get; set; }
-    public int? SizeId { get; set; }
-    public string? sKU { get; set; }
-    public string? upc { get; set; }
-    public string? Title { get; set; }
-    public string? Description { get; set; }
-    public string? price { get; set; }
-    public string? Brand { get; set; }
-    public int? PlatformId { get; set; }
-    public int? ItemCondition { get; set; }
-    public int? qty { get; set; }
-    public bool IsProccessedInInventory { get; set; }
-
-
-}
-
-public class DownloadImagesRequest
-{
-    public List<string> Urls { get; set; } = [];
-
-    public string FolderName { get; set; } = "images";
-}
-
-public class TogglePublishOnMarketPlase
-{
-    public int id { get; set; }
-    public string url { get; set; }
-}
-
-public class ManualInventory
-{
-    public int ItemId { get; set; }
-    public int? SizeId { get; set; }
-    public int? conditionId { get; set; }
-    public int? PlatformId { get; set; }
-    public int? BusinessId { get; set; }
-    public int? CategoryId { get; set; }
-    public int? Qty { get; set; }
-    public decimal? InvPrice { get; set; }
-}
-
-public class ToInventory
-{
-    public int? ItemId { get; set; }
-    public int? ConditionId { get; set; }
-    public string? Price { get; set; }
-    public int? Qty { get; set; }
-    public int? BusinessId { get; set; }
-}
-
-public class UpdateInventoryDto
-{
-    public int? CategoryId { get; set; }
-    public int? ItemConditionId { get; set; }
-    public int? qty { get; set; }
-    public int? sizeId { get; set; }
-    public string? Description { get; set; }
-    public string? Details { get; set; }
-    public string? upc { get; set; }
-    public string? sku { get; set; }
-    public string? brand { get; set; }
-
-    public decimal? ItemPrice { get; set; }       // سعر الايتم
-    public decimal? WarehousePrice { get; set; }  // سعر المخزن
-    public List<string>? ImageUrls { get; set; }  // روابط الصور بعد الرفع
-}
-
-public class ImagesForm
-{
-    public List<IFormFile> Images { get; set; }
+    public int? Inventory_id { get; set; }
+    public int? TaarefId { get; set; }
+    public decimal? Price { get; set; }
 }

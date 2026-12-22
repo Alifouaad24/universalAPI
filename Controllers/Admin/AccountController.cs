@@ -91,9 +91,9 @@ namespace Universal_server.Controllers.Admin
             if (!ModelState.IsValid)
                 return BadRequest(ModelState);
 
-            var existingUser = await _userManager.FindByNameAsync(model.UserName);
+            var existingUser = await _userManager.FindByEmailAsync(model.Email);
             if (existingUser != null)
-                return BadRequest("Username already exists");
+                return BadRequest("User already exists");
 
             var user = new IdentityUserData
             {
@@ -219,6 +219,10 @@ namespace Universal_server.Controllers.Admin
                 await db.SaveChangesAsync();
             }
 
+            existingUser.GlobalCustomerId = model.customerId;
+
+            await db.SaveChangesAsync();
+
 
             return Ok(new
             {
@@ -243,7 +247,7 @@ namespace Universal_server.Controllers.Admin
                 await _userManager.RemoveFromRolesAsync(existingUser, userRoles);
             }
 
- 
+
             if (model.Roles?.Any() == true)
             {
                 foreach (var role in model.Roles)
@@ -384,6 +388,7 @@ namespace Universal_server.Controllers.Admin
                     user.Id,
                     user.GlobalCustomer?.CustomerName,
                     user.Email,
+                    user.UserPassword,
                     Roles = roles,
 
                     Businesses = user.UsersBusinesses.Select(ub => new
@@ -391,6 +396,54 @@ namespace Universal_server.Controllers.Admin
                         ub.Business.Business_id,
                         ub.Business.Business_name
                     })
+                });
+            }
+
+            return Ok(result);
+        }
+
+        [HttpGet("GetAllDrivers/{businessId}")]
+        public async Task<IActionResult> GetAllDrivers(int businessId)
+        {
+            var business = await db.Businesses.FindAsync(businessId);
+
+            if (business == null)
+            {
+                return NotFound($"Business with ID {businessId} was not found.");
+            }
+
+            // ===== IDs المستخدمين اللي صلاحيتهم Driver =====
+            var driverIds = (await _userManager.GetUsersInRoleAsync("Driver"))
+                .Select(u => u.Id)
+                .ToList();
+
+            if (driverIds.Count == 0)
+                return Ok(new List<object>());
+
+            var usersQuery = _userManager.Users
+                .Where(u => driverIds.Contains(u.Id))
+                .Include(u => u.UsersBusinesses).ThenInclude(ub => ub.Business)
+                .Include(u => u.GlobalCustomer)
+                .AsQueryable();
+
+            if (!string.IsNullOrEmpty(business.Role) &&
+                !business.Role.Contains("Manager"))
+            {
+                usersQuery = usersQuery.Where(u => u.UsersBusinesses.Any(ub => ub.Business_id == businessId));
+            }
+
+            var users = await usersQuery.ToListAsync();
+
+            var result = new List<object>();
+
+            foreach (var user in users)
+            {
+                var roles = await _userManager.GetRolesAsync(user);
+
+                result.Add(new
+                {
+                    user.Id,
+                    user.GlobalCustomer?.CustomerName,
                 });
             }
 

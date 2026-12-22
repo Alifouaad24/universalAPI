@@ -257,5 +257,9 @@ namespace Universal_server.Data
         public DbSet<PricingCartItem> PricingCartItems { get; set; }
         public DbSet<Inventory_Published_Items> Inventory_Published_Items { get; set; }
         public DbSet<BusinessCategory> BusinessCategories { get; set; }
+        public DbSet<InventoryPlatformTarrif> InventoryPlatformTarrifs { get; set; }
+        public DbSet<FinancialClause> FinancialClauses { get; set; }
+        public DbSet<FinancialBox> FinancialBoxes { get; set; }
+
     }
 }

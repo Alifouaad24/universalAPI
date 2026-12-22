@@ -108,5 +108,11 @@ namespace Universal_server.Models
         public string? Name { get; set; }
         public string? Port { get; set; }
 
+        //////////////////////////////////////////////////////////////////
+        ///
+        public IdentityUserData? Driver { get; set; }
+        [ForeignKey(nameof(Driver))]
+        public string? DriverId { get; set; }
+
     }
 }

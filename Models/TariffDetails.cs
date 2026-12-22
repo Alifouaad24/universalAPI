@@ -30,6 +30,7 @@ namespace Universal_server.Models
         [ForeignKey(nameof(Unit))]
         public int? UnitId { get; set; }
 
+
         public decimal Price { get; set; }
         
         

@@ -9,6 +9,7 @@ namespace Universal_server.Models.Helper_models
         public int Business_id { get; set; }
         public DateOnly? Schedule_dt { get; set; }
         public string? Schedule_time { get; set; }
+        public string? driverId { get; set; }
         public string? Notes { get; set; }
         public int? CarInfoTblId { get; set; } // null
         public int? Platform_id { get; set; }

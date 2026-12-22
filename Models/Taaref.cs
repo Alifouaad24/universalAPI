@@ -7,12 +7,18 @@ namespace Universal_server.Models
     {
         [Key]
         public int TaarefId { get; set; }
+        public string? Description { get; set; }
         public Platform? Platform { get; set; }
         [ForeignKey(nameof(Platform))]
         public int? Platform_id { get; set; }
         public int? TariffType { get; set; }
         public bool IsActive { get; set; } = true ;
         public List<TariffDetails>? TariffDetails { get; set; }
+
+
+        public Business? Business { get; set; }
+        [ForeignKey(nameof(Business))]
+        public int? Business_id { get; set; }
 
     }
 }

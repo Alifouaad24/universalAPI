@@ -1461,7 +1461,7 @@ namespace Universal_server.Controllers.Admin
             Item item = new Item();
             if (IsUpc)
             {
-                item = await db.Items.Where(i => i.UPC == str).FirstOrDefaultAsync();
+                item = await db.Items.Include(i => i.Images).Where(i => i.UPC == str).FirstOrDefaultAsync();
             }
             else
             {
@@ -1481,6 +1481,7 @@ namespace Universal_server.Controllers.Admin
                         qty = inventory.QtyPublished,
                         existInItem = true,
                         existInInv = true,
+                        images = item.Images.ToList()
                     });
                 return Ok(new
                 {
@@ -1489,6 +1490,7 @@ namespace Universal_server.Controllers.Admin
                     existInItem = true,
                     existInInv = false,
                     qty = 0,
+                    images = item.Images.ToList()
                 });
             }
             return Ok(new

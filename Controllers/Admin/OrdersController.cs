@@ -97,6 +97,7 @@ namespace Universal_server.Controllers.Admin
                 .Include(o => o.orderImages)
                 .Include(o => o.AssignerType)
                 .Include(o => o.AssigneeType)
+                .Include(o => o.Driver).ThenInclude(d => d.GlobalCustomer)
                 .Where(o => o.Business_id == busId);
 
             if (serviceId.HasValue)
@@ -201,7 +202,7 @@ namespace Universal_server.Controllers.Admin
                 o.InsertDate,
                 o.CreatedDate,
                 o.Cart_value,
-
+                o.Driver,
                 AssignerTypeId = o.AssignerTypeId,
                 AssignerType = o.AssignerType,
                 AssignerId = o.AssignerId,
@@ -257,6 +258,7 @@ namespace Universal_server.Controllers.Admin
                         Business_id = model.Business_id,
                         GlobalCustomerId = model.GlobalCustomerId,
                         Schedule_dt = model.Schedule_dt,
+                        DriverId = model.driverId,
                         Schedule_time = model.Schedule_time,
                         OrderStatusId = model.OrderStatusId,
                         Notes = model.Notes,

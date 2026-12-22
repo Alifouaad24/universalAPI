@@ -30,8 +30,7 @@ namespace Universal_server.Controllers.Admin
                 .Include(t => t.TariffDetails).ThenInclude(td => td.ShippingList).ThenInclude(sl =>sl.ShippingType)
                 .Include(t => t.TariffDetails).ThenInclude(td => td.Currency)
                 .Where(t => t.IsActive)
-                .Where(t => t.TariffDetails.Any(
-                    td => td.ShippingList.Business_id == businessId))
+                .Where(t => t.Business_id == businessId)
                 .ToListAsync();
 
             return Ok(shippingTaarefs);
@@ -75,6 +74,7 @@ namespace Universal_server.Controllers.Admin
                 IsActive = model.IsActive,
                 Platform_id = model.PlatformId,
                 TariffType = model.TariffType,
+                Business_id = model.BusinessId
             };
 
             await context.Taarefs.AddAsync(tariff);

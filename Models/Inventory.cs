@@ -43,6 +43,7 @@ namespace Universal_server.Models
         [ForeignKey(nameof(Business))]
         public int? Business_id { get; set; }
         public List<Inventoy_images>? inventoy_Images { get; set; }
+        
 
         public DateTime? Insert_on { get; set; }
         public string? EbayInvID { get; set; }
@@ -57,6 +58,8 @@ namespace Universal_server.Models
         public string? MarketPlaceOfferUrl { get; set; }
         public bool IsProccessedInInventory { get; set; } = false;
         public bool NotFound { get; set; } = false;
+
+        public List<InventoryPlatformTarrif>? InventoryPlatformTarrifs { get; set; }
 
     }
 }
