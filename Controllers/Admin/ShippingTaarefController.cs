@@ -24,11 +24,16 @@ namespace Universal_server.Controllers.Admin
         {
             var shippingTaarefs = await context.Taarefs
                 .Include(t => t.Platform)
-                .Include(t => t.TariffDetails).ThenInclude(td => td.Currency)
-                .Include(t => t.TariffDetails).ThenInclude(td => td.ShippingList).ThenInclude(sl =>sl.FromCountry)
-                .Include(t => t.TariffDetails).ThenInclude(td => td.ShippingList).ThenInclude(sl =>sl.ToCountry)
-                .Include(t => t.TariffDetails).ThenInclude(td => td.ShippingList).ThenInclude(sl =>sl.ShippingType)
-                .Include(t => t.TariffDetails).ThenInclude(td => td.Currency)
+                .Include(bpc => bpc.Platform)
+                .Include(bpc => bpc.Business)
+                .Include(bpc => bpc.Business)
+                .Include(bpc => bpc.Service)
+                .Include(bpc => bpc.Currency)
+                //.Include(t => t.TariffDetails).ThenInclude(td => td.Currency)
+                //.Include(t => t.TariffDetails).ThenInclude(td => td.ShippingList).ThenInclude(sl =>sl.FromCountry)
+                //.Include(t => t.TariffDetails).ThenInclude(td => td.ShippingList).ThenInclude(sl =>sl.ToCountry)
+                //.Include(t => t.TariffDetails).ThenInclude(td => td.ShippingList).ThenInclude(sl =>sl.ShippingType)
+                //.Include(t => t.TariffDetails).ThenInclude(td => td.Currency)
                 .Where(t => t.IsActive)
                 .Where(t => t.Business_id == businessId)
                 .ToListAsync();
@@ -41,28 +46,32 @@ namespace Universal_server.Controllers.Admin
         {
             var shippingTaarefs = await context.Taarefs
                 .Include(bpc => bpc.Platform)
+                .Include(bpc => bpc.Business)
+                .Include(bpc => bpc.Service)
+                .Include(bpc => bpc.Currency)
+                .Include(bpc => bpc.GlobalCustomer)
                 .Where(bpc => bpc.IsActive == true)
                 .Where(bpc => bpc.TaarefId == id)
                 .FirstOrDefaultAsync();
             return Ok(shippingTaarefs);
         }
 
-        [HttpGet("GetTaarefDetails/{id}")]
-        public async Task<IActionResult> GetTaarefDetails(int id)
-        {
-            var shippingTaarefs = await context.TariffDetails
-                .Include(bpc => bpc.Taaref)
-                .Include(bpc => bpc.Currency)
-                .Include(bpc => bpc.Unit)
-                .Include(bpc => bpc.Service)
-                .Include(bpc => bpc.ShippingList).ThenInclude(sh => sh.FromCountry)
-                .Include(bpc => bpc.ShippingList).ThenInclude(sh => sh.ToCountry)
-                .Include(bpc => bpc.ShippingList).ThenInclude(sh => sh.ShippingType)
-                .Where(bpc => bpc.IsActive == true)
-                .Where(bpc => bpc.TaarefId == id)
-                .FirstOrDefaultAsync();
-            return Ok(shippingTaarefs);
-        }
+        //[HttpGet("GetTaarefDetails/{id}")]
+        //public async Task<IActionResult> GetTaarefDetails(int id)
+        //{
+        //    var shippingTaarefs = await context.TariffDetails
+        //        .Include(bpc => bpc.Taaref)
+        //        .Include(bpc => bpc.Currency)
+        //        .Include(bpc => bpc.Unit)
+        //        .Include(bpc => bpc.Service)
+        //        .Include(bpc => bpc.ShippingList).ThenInclude(sh => sh.FromCountry)
+        //        .Include(bpc => bpc.ShippingList).ThenInclude(sh => sh.ToCountry)
+        //        .Include(bpc => bpc.ShippingList).ThenInclude(sh => sh.ShippingType)
+        //        .Where(bpc => bpc.IsActive == true)
+        //        .Where(bpc => bpc.TaarefId == id)
+        //        .FirstOrDefaultAsync();
+        //    return Ok(shippingTaarefs);
+        //}
 
         [HttpPost]
         public async Task<IActionResult> AddTaaref([FromBody] TaareffDto model)
@@ -74,7 +83,12 @@ namespace Universal_server.Controllers.Admin
                 IsActive = model.IsActive,
                 Platform_id = model.PlatformId,
                 TariffType = model.TariffType,
-                Business_id = model.BusinessId
+                Business_id = model.BusinessId,
+                Description = model.Description,
+                GlobalCustomerId = model.CustomerId,
+                Service_id = model.ServiceId,
+                CurrencyId = model.CurrencyId,
+                Tarrif = model.Tarrif
             };
 
             await context.Taarefs.AddAsync(tariff);
@@ -84,66 +98,66 @@ namespace Universal_server.Controllers.Admin
 
         }
 
-        [HttpPost("AddTariffDetails")]
-        public async Task<IActionResult> AddTariffDetails([FromBody] TariffDetails model)
-        {
-            try
-            {
-                if (model == null)
-                    return BadRequest("Invalid tariff details data");
+        //[HttpPost("AddTariffDetails")]
+        //public async Task<IActionResult> AddTariffDetails([FromBody] TariffDetails model)
+        //{
+        //    try
+        //    {
+        //        if (model == null)
+        //            return BadRequest("Invalid tariff details data");
 
-                // التأكد من وجود التعرفة الرئيسية
-                var tariff = await context.Taarefs
-                    .FindAsync(model.TaarefId);
+        //        // التأكد من وجود التعرفة الرئيسية
+        //        var tariff = await context.Taarefs
+        //            .FindAsync(model.TaarefId);
 
-                if (tariff == null)
-                    return NotFound("Tariff not found");
+        //        if (tariff == null)
+        //            return NotFound("Tariff not found");
 
-                // التحقق من نوع التعرفة
-                if (tariff.TariffType == 1)
-                {
-                    if (model.Service_id == null || model.ShippingListId == null)
-                        return BadRequest("Service and ShippingList are required");
+        //        // التحقق من نوع التعرفة
+        //        if (tariff.TariffType == 1)
+        //        {
+        //            if (model.Service_id == null || model.ShippingListId == null)
+        //                return BadRequest("Service and ShippingList are required");
 
-                }
-                else if (tariff.TariffType == 2)
-                {
-                    if (model.Service_id != null || model.ShippingListId != null)
-                        return BadRequest("Service and ShippingList are not allowed for Product tariff");
-                }
-                else
-                {
-                    return BadRequest("Invalid tariff type");
-                }
+        //        }
+        //        else if (tariff.TariffType == 2)
+        //        {
+        //            if (model.Service_id != null || model.ShippingListId != null)
+        //                return BadRequest("Service and ShippingList are not allowed for Product tariff");
+        //        }
+        //        else
+        //        {
+        //            return BadRequest("Invalid tariff type");
+        //        }
 
-                if (model.CurrencyId == null || model.UnitId == null)
-                    return BadRequest("Currency and Unit are required");
+        //        if (model.CurrencyId == null || model.UnitId == null)
+        //            return BadRequest("Currency and Unit are required");
 
-                if (model.Price < 0)
-                    return BadRequest("Price cannot be negative");
+        //        if (model.Price < 0)
+        //            return BadRequest("Price cannot be negative");
 
-                // إضافة التفاصيل
-                model.TariffDetailsId = 0;
+        //        // إضافة التفاصيل
+        //        model.TariffDetailsId = 0;
 
-                await context.TariffDetails.AddAsync(model);
+        //        await context.TariffDetails.AddAsync(model);
 
-                await context.SaveChangesAsync();
+        //        await context.SaveChangesAsync();
 
-                return Ok(new
-                {
-                    message = "Tariff details added successfully",
-                    tariffDetailsId = model.TariffDetailsId,
-                    taarefId = model.TaarefId
-                });
-            }
-            catch (Exception ex)
-            {
-                return StatusCode(500, new
-                {
-                    message = "Error adding tariff details",
-                    error = ex.Message
-                });
-            }
-        }
+        //        return Ok(new
+        //        {
+        //            message = "Tariff details added successfully",
+        //            tariffDetailsId = model.TariffDetailsId,
+        //            taarefId = model.TaarefId
+        //        });
+        //    }
+        //    catch (Exception ex)
+        //    {
+        //        return StatusCode(500, new
+        //        {
+        //            message = "Error adding tariff details",
+        //            error = ex.Message
+        //        });
+        //    }
+        //}
     }
 }

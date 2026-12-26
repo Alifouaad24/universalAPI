@@ -387,6 +387,7 @@ namespace Universal_server.Controllers.Admin
                 {
                     user.Id,
                     user.GlobalCustomer?.CustomerName,
+                    user.GlobalCustomer?.GlobalCustomerId,
                     user.Email,
                     user.UserPassword,
                     Roles = roles,

@@ -94,6 +94,7 @@ namespace Universal_server.Controllers.Admin
                     .ThenInclude(od => od.Unit)
                 .Include(o => o.Service)
                 .Include(o => o.OrderStatus)
+                .Include(o => o.Currency)
                 .Include(o => o.orderImages)
                 .Include(o => o.AssignerType)
                 .Include(o => o.AssigneeType)
@@ -203,11 +204,12 @@ namespace Universal_server.Controllers.Admin
                 o.CreatedDate,
                 o.Cart_value,
                 o.Driver,
+                o.TotalAmount,
                 AssignerTypeId = o.AssignerTypeId,
                 AssignerType = o.AssignerType,
                 AssignerId = o.AssignerId,
                 AssignerName = ResolveName(o.AssignerType, o.AssignerId),
-
+                o.Currency,
                 AssigneeTypeId = o.AssigneeTypeId,
                 AssigneeType = o.AssigneeType,
                 AssigneeId = o.AssigneeId,
@@ -269,7 +271,9 @@ namespace Universal_server.Controllers.Admin
                         AssignerId = model.AssignerId,
                         CreatedBy = User?.Identity?.Name ?? "",
                         AssignerTypeId = model.AssignerTypeId,
-                        AssigneeTypeId = model.AssigneeTypeId
+                        AssigneeTypeId = model.AssigneeTypeId,
+                        TotalAmount = model.TotalAmount,
+                        CurrencyId = model.CurrencyId
                     };
 
 

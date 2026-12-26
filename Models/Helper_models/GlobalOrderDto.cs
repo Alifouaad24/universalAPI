@@ -27,6 +27,8 @@ namespace Universal_server.Models.Helper_models
         public string? ImagePath { get; set; }
         public string? CreatedBy { get; set; }
         public string? Modified_by { get; set; }
+        public decimal? TotalAmount { get; set; }
+        public int? CurrencyId { get; set; }
         public DateOnly? CreatedDate { get; set; }
         public List<PackageDto>? packages { get; set; }
     }

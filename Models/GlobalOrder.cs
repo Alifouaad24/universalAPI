@@ -114,5 +114,11 @@ namespace Universal_server.Models
         [ForeignKey(nameof(Driver))]
         public string? DriverId { get; set; }
 
+
+        public Currency? Currency { get; set; }
+        [ForeignKey(nameof(Currency))]
+        public int? CurrencyId { get; set; }
+        public decimal? TotalAmount { get; set; }
+
     }
 }

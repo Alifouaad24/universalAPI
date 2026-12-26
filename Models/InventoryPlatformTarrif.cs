@@ -1,4 +1,5 @@
 ﻿using System.ComponentModel.DataAnnotations.Schema;
+using System.Text.Json.Serialization;
 
 namespace Universal_server.Models
 {
@@ -6,6 +7,7 @@ namespace Universal_server.Models
     {
         public int InventoryPlatformTarrifId { get; set; }
 
+        [JsonIgnore]
         public Inventory? Inventory { get; set; }
         [ForeignKey(nameof(Inventory))]
         public int? Inventory_id { get; set; }

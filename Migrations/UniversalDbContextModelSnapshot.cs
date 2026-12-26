@@ -1666,6 +1666,9 @@ namespace Universal_server.Migrations
                     b.Property<DateOnly>("CreatedDate")
                         .HasColumnType("date");
 
+                    b.Property<int?>("CurrencyId")
+                        .HasColumnType("int");
+
                     b.Property<DateOnly?>("DeadLine")
                         .HasColumnType("date");
 
@@ -1726,6 +1729,9 @@ namespace Universal_server.Migrations
                     b.Property<int?>("SupplierId")
                         .HasColumnType("int");
 
+                    b.Property<decimal?>("TotalAmount")
+                        .HasColumnType("decimal(18,2)");
+
                     b.HasKey("GlobalOrderId");
 
                     b.HasIndex("AssigneeTypeId");
@@ -1735,6 +1741,8 @@ namespace Universal_server.Migrations
                     b.HasIndex("Business_id");
 
                     b.HasIndex("ConsumerBusiness_id");
+
+                    b.HasIndex("CurrencyId");
 
                     b.HasIndex("DriverId");
 
@@ -3349,8 +3357,14 @@ namespace Universal_server.Migrations
                     b.Property<int?>("Business_id")
                         .HasColumnType("int");
 
+                    b.Property<int?>("CurrencyId")
+                        .HasColumnType("int");
+
                     b.Property<string>("Description")
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<int?>("GlobalCustomerId")
+                        .HasColumnType("int");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
@@ -3358,14 +3372,26 @@ namespace Universal_server.Migrations
                     b.Property<int?>("Platform_id")
                         .HasColumnType("int");
 
+                    b.Property<int?>("Service_id")
+                        .HasColumnType("int");
+
                     b.Property<int?>("TariffType")
                         .HasColumnType("int");
+
+                    b.Property<decimal?>("Tarrif")
+                        .HasColumnType("decimal(18,2)");
 
                     b.HasKey("TaarefId");
 
                     b.HasIndex("Business_id");
 
+                    b.HasIndex("CurrencyId");
+
+                    b.HasIndex("GlobalCustomerId");
+
                     b.HasIndex("Platform_id");
+
+                    b.HasIndex("Service_id");
 
                     b.ToTable("Taarefs");
                 });
@@ -4352,6 +4378,10 @@ namespace Universal_server.Migrations
                         .WithMany()
                         .HasForeignKey("ConsumerBusiness_id");
 
+                    b.HasOne("Universal_server.Models.Currency", "Currency")
+                        .WithMany()
+                        .HasForeignKey("CurrencyId");
+
                     b.HasOne("Universal_server.Models.IdentityUserData", "Driver")
                         .WithMany()
                         .HasForeignKey("DriverId");
@@ -4395,6 +4425,8 @@ namespace Universal_server.Migrations
                     b.Navigation("Business");
 
                     b.Navigation("ConsumerBusiness");
+
+                    b.Navigation("Currency");
 
                     b.Navigation("Customer");
 
@@ -4951,13 +4983,31 @@ namespace Universal_server.Migrations
                         .WithMany()
                         .HasForeignKey("Business_id");
 
+                    b.HasOne("Universal_server.Models.Currency", "Currency")
+                        .WithMany()
+                        .HasForeignKey("CurrencyId");
+
+                    b.HasOne("Universal_server.Models.GlobalCustomer", "GlobalCustomer")
+                        .WithMany()
+                        .HasForeignKey("GlobalCustomerId");
+
                     b.HasOne("Universal_server.Models.Platform", "Platform")
                         .WithMany()
                         .HasForeignKey("Platform_id");
 
+                    b.HasOne("Universal_server.Models.Service", "Service")
+                        .WithMany()
+                        .HasForeignKey("Service_id");
+
                     b.Navigation("Business");
 
+                    b.Navigation("Currency");
+
+                    b.Navigation("GlobalCustomer");
+
                     b.Navigation("Platform");
+
+                    b.Navigation("Service");
                 });
 
             modelBuilder.Entity("Universal_server.Models.TariffDetails", b =>
