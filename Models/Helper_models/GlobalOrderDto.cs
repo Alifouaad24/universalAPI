@@ -31,6 +31,7 @@ namespace Universal_server.Models.Helper_models
         public int? CurrencyId { get; set; }
         public DateOnly? CreatedDate { get; set; }
         public List<PackageDto>? packages { get; set; }
+        public bool SendNotification { get; set; } = false;
     }
 }
 
@@ -39,4 +40,5 @@ public class PackageDto
     public int unitId { get; set; }
     public decimal? value { get; set; }
     public string? imageUrl { get; set; }
+    public string? notes { get; set; }
 }

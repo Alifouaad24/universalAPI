@@ -272,8 +272,9 @@ namespace Universal_server.Controllers.Admin
             if (!ModelState.IsValid)
                 return BadRequest(ModelState);
 
-            var user = await _userManager.FindByEmailAsync(model.Email);
-            if (user == null)
+            var user = await db.Users
+                .Include(u => u.GlobalCustomer)
+                .FirstOrDefaultAsync(u => u.Email == model.Email); if (user == null)
                 return Unauthorized(new { message = "Invalid email or password" });
 
             var passwordValid = await _userManager.CheckPasswordAsync(user, model.Password);

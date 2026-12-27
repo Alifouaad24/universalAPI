@@ -48,6 +48,7 @@ namespace Universal_server.Controllers.Admin
                 .Include(i => i.Category)
                 .Include(i => i.Item).ThenInclude(i => i.Images)
                 .Include(i => i.Item).ThenInclude(i => i.CarBrand)
+                .Include(i => i.Item).ThenInclude(i => i.Category)
                 .Include(i => i.InventoryPlatformTarrifs)
                 .Where(i => !i.IsSold);
 
@@ -72,6 +73,7 @@ namespace Universal_server.Controllers.Admin
                 .Include(i => i.Category)
                 .Include(i => i.Item).ThenInclude(i => i.Images)
                 .Include(i => i.Item).ThenInclude(i => i.CarBrand)
+                .Include(i => i.Item).ThenInclude(i => i.Category)
                 .Include(i => i.InventoryPlatformTarrifs)
                 .Where(i => i.Item.CategoryId == null || i.ItemCondition == null || i.SitePrice == null)
                 .Where(i => i.Status == null)
@@ -130,11 +132,12 @@ namespace Universal_server.Controllers.Admin
                 .Include(i => i.Category)
                 .Include(i => i.Item).ThenInclude(i => i.Images)
                 .Include(i => i.Item).ThenInclude(i => i.CarBrand)
+                .Include(i => i.Item).ThenInclude(i => i.Category)
                 .Include(i => i.InventoryPlatformTarrifs)
                 .Where(i => !i.IsSold)
                 .Where(i => i.Item.CategoryId != null)
-                .Where(i => i.ItemConditionId != null)
-                .Where(i => i.SitePrice != null);
+                .Where(i => i.QtyPublished > 0)
+                .Where(i => i.ItemConditionId != null);
 
             if (!business.Role.IsNullOrEmpty() && !business.Role.Contains("Manager"))
                 query = query.Where(i => i.Business_id == businessId);
@@ -480,6 +483,14 @@ namespace Universal_server.Controllers.Admin
             inventory.MarketPlaceOfferUrl = model.url;
 
 
+            var publishedInv = new Inventory_Published_Items
+            {
+                Inventory_id = model.id,
+                Platform_id = 11,
+                PublishedOn = DateOnly.FromDateTime(DateTime.UtcNow),
+            };
+
+            await dbContext.Inventory_Published_Items.AddAsync(publishedInv);
             await dbContext.SaveChangesAsync();
             return Ok(new
             {

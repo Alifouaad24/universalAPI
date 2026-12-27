@@ -287,6 +287,7 @@ namespace Universal_server.Controllers.Admin
                             GlobalOrderId = order.GlobalOrderId,
                             UnitId = item.unitId,
                             UnitValue = item.value,
+                            Notes = item.notes,
                             ImageUrl = item.imageUrl
                         }).ToList();
                         await dbContext.GlobalOrderDetails.AddRangeAsync(details);
@@ -311,6 +312,27 @@ namespace Universal_server.Controllers.Admin
 
 
                 await transaction.CommitAsync();
+
+
+                if(model.driverId != null && model.SendNotification)
+                {
+                    var driver = await _userManager.FindByIdAsync(model.driverId);
+                    if (driver != null && !string.IsNullOrWhiteSpace(driver.FcmToken))
+                    {
+                        try
+                        {
+                            await firebase.SendAsync(
+                                driver.FcmToken,
+                                "لديك طلب جديد للتوصيل",
+                                $""
+                            );
+                        }
+                        catch (Exception ex)
+                        {
+                            // Log the exception or handle it as needed
+                        }
+                    }
+                }
 
                 return Ok(new
                 {
@@ -911,6 +933,21 @@ namespace Universal_server.Controllers.Admin
             if (order == null) return NotFound("Order not found");
 
             order.OrderStatusId = 14;
+
+            await dbContext.SaveChangesAsync();
+            return Ok(new
+            {
+                msg = "Completed successfully"
+            });
+        }
+
+        [HttpPut("SetTaskStatusClosed/{orderId}/{statusId}")]
+        public async Task<IActionResult> updateOrderStatus(int orderId, int statusId)
+        {
+            var order = await dbContext.GlobalOrders.FindAsync(orderId);
+            if (order == null) return NotFound("Order not found");
+
+            order.OrderStatusId = statusId;
 
             await dbContext.SaveChangesAsync();
             return Ok(new

@@ -56,22 +56,6 @@ namespace Universal_server.Controllers.Admin
             return Ok(shippingTaarefs);
         }
 
-        //[HttpGet("GetTaarefDetails/{id}")]
-        //public async Task<IActionResult> GetTaarefDetails(int id)
-        //{
-        //    var shippingTaarefs = await context.TariffDetails
-        //        .Include(bpc => bpc.Taaref)
-        //        .Include(bpc => bpc.Currency)
-        //        .Include(bpc => bpc.Unit)
-        //        .Include(bpc => bpc.Service)
-        //        .Include(bpc => bpc.ShippingList).ThenInclude(sh => sh.FromCountry)
-        //        .Include(bpc => bpc.ShippingList).ThenInclude(sh => sh.ToCountry)
-        //        .Include(bpc => bpc.ShippingList).ThenInclude(sh => sh.ShippingType)
-        //        .Where(bpc => bpc.IsActive == true)
-        //        .Where(bpc => bpc.TaarefId == id)
-        //        .FirstOrDefaultAsync();
-        //    return Ok(shippingTaarefs);
-        //}
 
         [HttpPost]
         public async Task<IActionResult> AddTaaref([FromBody] TaareffDto model)
@@ -98,66 +82,48 @@ namespace Universal_server.Controllers.Admin
 
         }
 
-        //[HttpPost("AddTariffDetails")]
-        //public async Task<IActionResult> AddTariffDetails([FromBody] TariffDetails model)
-        //{
-        //    try
-        //    {
-        //        if (model == null)
-        //            return BadRequest("Invalid tariff details data");
+        [HttpPut("{id}")]
+        public async Task<IActionResult> UpdateTaaref(int id, [FromBody] TaareffDto model)
+        {
+            if (!ModelState.IsValid) return BadRequest(ModelState);
 
-        //        // التأكد من وجود التعرفة الرئيسية
-        //        var tariff = await context.Taarefs
-        //            .FindAsync(model.TaarefId);
+            var tariff = await context.Taarefs
+                .FirstOrDefaultAsync(t => t.TaarefId == id);
 
-        //        if (tariff == null)
-        //            return NotFound("Tariff not found");
+            if (tariff == null)
+                return NotFound(new { message = "التعرفة غير موجودة" });
 
-        //        // التحقق من نوع التعرفة
-        //        if (tariff.TariffType == 1)
-        //        {
-        //            if (model.Service_id == null || model.ShippingListId == null)
-        //                return BadRequest("Service and ShippingList are required");
+            tariff.IsActive = model.IsActive;
+            tariff.Platform_id = model.PlatformId;
+            tariff.TariffType = model.TariffType;
+            tariff.Business_id = model.BusinessId;
+            tariff.Description = model.Description;
+            tariff.GlobalCustomerId = model.CustomerId;
+            tariff.Service_id = model.ServiceId;
+            tariff.CurrencyId = model.CurrencyId;
+            tariff.Tarrif = model.Tarrif;
 
-        //        }
-        //        else if (tariff.TariffType == 2)
-        //        {
-        //            if (model.Service_id != null || model.ShippingListId != null)
-        //                return BadRequest("Service and ShippingList are not allowed for Product tariff");
-        //        }
-        //        else
-        //        {
-        //            return BadRequest("Invalid tariff type");
-        //        }
+            await context.SaveChangesAsync();
 
-        //        if (model.CurrencyId == null || model.UnitId == null)
-        //            return BadRequest("Currency and Unit are required");
+            return Ok(tariff);
+        }
 
-        //        if (model.Price < 0)
-        //            return BadRequest("Price cannot be negative");
+        [HttpDelete("{id}")]
+        public async Task<IActionResult> DeleteTaaref(int id)
+        {
+            var tariff = await context.Taarefs
+                .FirstOrDefaultAsync(t => t.TaarefId == id && t.IsActive);
 
-        //        // إضافة التفاصيل
-        //        model.TariffDetailsId = 0;
+            if (tariff == null)
+                return NotFound(new { message = "التعرفة غير موجودة" });
 
-        //        await context.TariffDetails.AddAsync(model);
+            // حذف منطقي
+            tariff.IsActive = false;
+            await context.SaveChangesAsync();
 
-        //        await context.SaveChangesAsync();
+            return Ok(new { message = "تم حذف التعرفة بنجاح" });
+        }
 
-        //        return Ok(new
-        //        {
-        //            message = "Tariff details added successfully",
-        //            tariffDetailsId = model.TariffDetailsId,
-        //            taarefId = model.TaarefId
-        //        });
-        //    }
-        //    catch (Exception ex)
-        //    {
-        //        return StatusCode(500, new
-        //        {
-        //            message = "Error adding tariff details",
-        //            error = ex.Message
-        //        });
-        //    }
-        //}
+
     }
 }
