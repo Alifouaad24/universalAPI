@@ -14,6 +14,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Universal_server.firebase_options;
 using System.Linq;
+using Microsoft.IdentityModel.Tokens;
 
 namespace Universal_server.Controllers.Admin
 {
@@ -93,13 +94,15 @@ namespace Universal_server.Controllers.Admin
                 .Include(o => o.GlobalOrderDetail)
                     .ThenInclude(od => od.Unit)
                 .Include(o => o.Service)
+                .Include(o => o.Comments)
                 .Include(o => o.OrderStatus)
                 .Include(o => o.Currency)
                 .Include(o => o.orderImages)
                 .Include(o => o.AssignerType)
                 .Include(o => o.AssigneeType)
                 .Include(o => o.Driver).ThenInclude(d => d.GlobalCustomer)
-                .Where(o => o.Business_id == busId);
+                .Where(o => o.Business_id == busId)
+                .Where(o => o.IsVisible == true);
 
             if (serviceId.HasValue)
             {
@@ -201,6 +204,7 @@ namespace Universal_server.Controllers.Admin
                 o.Schedule_dt,
                 o.Schedule_time,
                 o.InsertDate,
+                o.Comments,
                 o.CreatedDate,
                 o.Cart_value,
                 o.Driver,
@@ -578,14 +582,21 @@ namespace Universal_server.Controllers.Admin
             return Ok(orderDetail);
         }
 
+
         [HttpPut("UpdateETaskOrder/{id}")]
-        public async Task<IActionResult> UpdateETaskOrder(int id, [FromBody] eTaskModel model)
+        [HttpPut("UpdateETaskOrder/{id}/{serviceId?}")]
+        public async Task<IActionResult> UpdateETaskOrder(int id, int? serviceId, [FromBody] eTaskModel model)
         {
             var order = await dbContext.GlobalOrders.FindAsync(id);
             if (order == null) return NotFound("not found");
 
             order.Notes = model.Notes ?? order.Notes;
             order.OrderStatusId = model.StatusId;
+
+            if (model.StatusId == 12 && serviceId == 20)
+            {
+                order.StartTaskProgressdDate = DateOnly.FromDateTime(DateTime.Now);
+            }
 
             await dbContext.SaveChangesAsync();
             return Ok(order);
@@ -611,6 +622,11 @@ namespace Universal_server.Controllers.Admin
             if (order == null) return NotFound("not found");
 
             order.OrderStatusId = statusId;
+
+            if (order.Business_id == 28 && statusId == 18)
+            {
+                if (!order.DriverId.IsNullOrEmpty()) order.DriverId = null;
+            }
 
             await dbContext.SaveChangesAsync();
             return Ok(order);
@@ -723,18 +739,20 @@ namespace Universal_server.Controllers.Admin
             var order = await dbContext.GlobalOrders.FindAsync(id);
             if (order == null) return BadRequest();
 
-            var order_detail = await dbContext.GlobalOrderDetails.Where(os => os.GlobalOrderId == id).ToListAsync();
-            if (order_detail.Count > 0)
-            {
-                foreach (var item in order_detail)
-                {
-                    var notes = await dbContext.Case_Service_Notes.Where(csn => csn.GlobalOrderDetailId == item.GlobalOrderDetailId).ToListAsync();
-                    dbContext.RemoveRange(notes);
-                }
-                dbContext.GlobalOrderDetails.RemoveRange(order_detail);
-                await dbContext.SaveChangesAsync();
-            }
-            dbContext.GlobalOrders.Remove(order);
+            //var order_detail = await dbContext.GlobalOrderDetails.Where(os => os.GlobalOrderId == id).ToListAsync();
+            //if (order_detail.Count > 0)
+            //{
+            //    foreach (var item in order_detail)
+            //    {
+            //        var notes = await dbContext.Case_Service_Notes.Where(csn => csn.GlobalOrderDetailId == item.GlobalOrderDetailId).ToListAsync();
+            //        dbContext.RemoveRange(notes);
+            //    }
+            //    dbContext.GlobalOrderDetails.RemoveRange(order_detail);
+            //    await dbContext.SaveChangesAsync();
+            //}
+
+            order.IsVisible = false;
+            // dbContext.GlobalOrders.Remove(order);
 
             await dbContext.SaveChangesAsync();
 
@@ -908,6 +926,21 @@ namespace Universal_server.Controllers.Admin
         }
 
 
+        [HttpPut("assignOrderToDriver/{orderId}/{driverId}")]
+        public async Task<IActionResult> assignOrderToDriver(int orderId, string driverId)
+        {
+            var order = await dbContext.GlobalOrders.FindAsync(orderId);
+
+            if (order == null) return NotFound("Order not found");
+
+            order.DriverId = driverId;
+
+            await dbContext.SaveChangesAsync();
+            return Ok(order);
+
+        }
+
+
 
         [HttpPut("SetOrderCompleted/{orderId}")]
         public async Task<IActionResult> SetOrderCompleted(int orderId)
@@ -941,20 +974,7 @@ namespace Universal_server.Controllers.Admin
             });
         }
 
-        [HttpPut("SetTaskStatusClosed/{orderId}/{statusId}")]
-        public async Task<IActionResult> updateOrderStatus(int orderId, int statusId)
-        {
-            var order = await dbContext.GlobalOrders.FindAsync(orderId);
-            if (order == null) return NotFound("Order not found");
-
-            order.OrderStatusId = statusId;
-
-            await dbContext.SaveChangesAsync();
-            return Ok(new
-            {
-                msg = "Completed successfully"
-            });
-        }
+       
 
     }
 

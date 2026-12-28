@@ -872,6 +872,9 @@ namespace Universal_server.Controllers.Admin
         [HttpPost("publish-product/{tokenId}")]
         public async Task<IActionResult> PublishProduct(string tokenId, [FromBody] ProductDto product)
         {
+            if (product.Title.Length > 80)
+                return BadRequest("Title length less than 81 char");
+
             var inv0 = await _context.Inventories.Include(i => i.Item).Where(i => i.Item.Description == product.Title
                                                          && i.Item.ItemDetails == product.Description && i.Item.UPC == product.UPC)
                                                         .FirstOrDefaultAsync();

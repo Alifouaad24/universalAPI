@@ -537,6 +537,11 @@ namespace Universal_server.Controllers.Admin
         public async Task<IActionResult> DeleteInventory(int invId)
         {
             var inventory = await dbContext.Inventories.FindAsync(invId);
+            var platformInventory = await dbContext.InventoryPlatformTarrifs.Where(pi => pi.Inventory_id == invId).ToListAsync();
+            if(platformInventory != null && platformInventory.Count > 0)
+            {
+                dbContext.InventoryPlatformTarrifs.RemoveRange(platformInventory);
+            }
             if (inventory == null) return BadRequest("inv not found");
             dbContext.Inventories.Remove(inventory);
             await dbContext.SaveChangesAsync();

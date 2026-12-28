@@ -19,7 +19,7 @@ namespace Universal_server.Controllers.Admin
         [HttpGet]
         public async Task<IActionResult> GetAllCauses()
         {
-            var causes = await _context.Causes.ToListAsync();
+            var causes = await _context.Causes.Include(c => c.Service).ToListAsync();
             return Ok(causes);
         }
 
@@ -31,6 +31,7 @@ namespace Universal_server.Controllers.Admin
             var cause = new Cause
             {
                 CauseName = model.Name,
+                Service_id = model.ServiceId
             };
 
             await _context.Causes.AddAsync(cause);
@@ -46,6 +47,8 @@ namespace Universal_server.Controllers.Admin
             var existCause = await _context.Causes.FindAsync(id);
 
             existCause.CauseName = model.Name;
+            existCause.Service_id = model.ServiceId;
+
             await _context.SaveChangesAsync();
 
             return Ok(existCause);
@@ -68,4 +71,5 @@ namespace Universal_server.Controllers.Admin
 public class CauseDto
 {
     public string Name { get; set; }
+    public int? ServiceId { get; set; }
 }

@@ -119,6 +119,7 @@ namespace Universal_server.Models
         [ForeignKey(nameof(Currency))]
         public int? CurrencyId { get; set; }
         public decimal? TotalAmount { get; set; }
+        public bool IsVisible { get; set; } = true;
 
     }
 }

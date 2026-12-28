@@ -1166,7 +1166,12 @@ namespace Universal_server.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<int?>("Service_id")
+                        .HasColumnType("int");
+
                     b.HasKey("CauseId");
+
+                    b.HasIndex("Service_id");
 
                     b.ToTable("Causes");
                 });
@@ -1689,6 +1694,9 @@ namespace Universal_server.Migrations
 
                     b.Property<DateOnly>("InsertDate")
                         .HasColumnType("date");
+
+                    b.Property<bool>("IsVisible")
+                        .HasColumnType("bit");
 
                     b.Property<int?>("ItemId")
                         .HasColumnType("int");
@@ -4225,6 +4233,15 @@ namespace Universal_server.Migrations
                         .HasForeignKey("Business_id");
 
                     b.Navigation("Business");
+                });
+
+            modelBuilder.Entity("Universal_server.Models.Cause", b =>
+                {
+                    b.HasOne("Universal_server.Models.Service", "Service")
+                        .WithMany()
+                        .HasForeignKey("Service_id");
+
+                    b.Navigation("Service");
                 });
 
             modelBuilder.Entity("Universal_server.Models.City", b =>
