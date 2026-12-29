@@ -260,6 +260,7 @@ namespace Universal_server.Data
         public DbSet<InventoryPlatformTarrif> InventoryPlatformTarrifs { get; set; }
         public DbSet<FinancialClause> FinancialClauses { get; set; }
         public DbSet<FinancialBox> FinancialBoxes { get; set; }
+        public DbSet<CashAccount> CashAccounts { get; set; }
 
     }
 }

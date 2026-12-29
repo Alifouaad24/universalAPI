@@ -96,7 +96,7 @@ namespace Universal_server.Controllers.Admin
         public async Task<IActionResult> GetBoxes(
             int businessId, int? globalOrderId, DateTime? from, DateTime? to)
         {
-            var query = _context.FinancialBoxes.Where(b => b.Business_id == businessId);
+            var query = _context.FinancialBoxes.Include(b => b.CashAccount).Where(b => b.Business_id == businessId);
 
             if (globalOrderId != null)
                 query = query.Where(b => b.GlobalOrderId == globalOrderId);
@@ -197,6 +197,7 @@ namespace Universal_server.Controllers.Admin
             if (!await Exists<GlobalOrder>(dto.GlobalOrderId)) return "Order not found.";
             if (!await Exists<Unit>(dto.UnitId)) return "Unit not found.";
             if (!await Exists<Currency>(dto.CurrencyId)) return "Currency not found.";
+            if (!await Exists<CashAccount>(dto.CachAccountId)) return "CachAccount not found.";
 
             if (!Enum.IsDefined(dto.TransactionType))
                 return "TransactionType must be 1 (cost) or 2 (sale).";
@@ -218,6 +219,7 @@ namespace Universal_server.Controllers.Admin
             box.Amount = amount.Value;
             box.TransactionType = dto.TransactionType;
             box.Details = dto.Details;
+            box.CashAccountId = dto.CachAccountId;
             box.UpdatedAt = DateTime.Now;
             return null;
         }
@@ -235,6 +237,7 @@ namespace Universal_server.Controllers.Admin
         public int Business_id { get; set; }
         public int? GlobalOrderId { get; set; }
         public int? UnitId { get; set; }
+        public int? CachAccountId { get; set; }
         public decimal? Quantity { get; set; }
         public decimal? UnitPrice { get; set; }
         public decimal? Amount { get; set; }

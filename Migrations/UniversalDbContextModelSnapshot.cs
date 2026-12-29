@@ -1112,6 +1112,28 @@ namespace Universal_server.Migrations
                     b.ToTable("Case_Service_Notes");
                 });
 
+            modelBuilder.Entity("Universal_server.Models.CashAccount", b =>
+                {
+                    b.Property<int>("CashAccountId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("CashAccountId"));
+
+                    b.Property<int?>("Business_id")
+                        .HasColumnType("int");
+
+                    b.Property<string>("CashAccountName")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("CashAccountId");
+
+                    b.HasIndex("Business_id");
+
+                    b.ToTable("CashAccounts");
+                });
+
             modelBuilder.Entity("Universal_server.Models.Category", b =>
                 {
                     b.Property<int>("Category_id")
@@ -1448,6 +1470,9 @@ namespace Universal_server.Migrations
                     b.Property<int?>("Business_id")
                         .HasColumnType("int");
 
+                    b.Property<int?>("CashAccountId")
+                        .HasColumnType("int");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
@@ -1478,6 +1503,8 @@ namespace Universal_server.Migrations
                     b.HasKey("FinancialBoxId");
 
                     b.HasIndex("Business_id");
+
+                    b.HasIndex("CashAccountId");
 
                     b.HasIndex("CurrencyId");
 
@@ -4226,6 +4253,15 @@ namespace Universal_server.Migrations
                     b.Navigation("GlobalOrderDetail");
                 });
 
+            modelBuilder.Entity("Universal_server.Models.CashAccount", b =>
+                {
+                    b.HasOne("Universal_server.Models.Business", "Business")
+                        .WithMany()
+                        .HasForeignKey("Business_id");
+
+                    b.Navigation("Business");
+                });
+
             modelBuilder.Entity("Universal_server.Models.Category", b =>
                 {
                     b.HasOne("Universal_server.Models.Business", "Business")
@@ -4330,6 +4366,10 @@ namespace Universal_server.Migrations
                         .WithMany()
                         .HasForeignKey("Business_id");
 
+                    b.HasOne("Universal_server.Models.CashAccount", "CashAccount")
+                        .WithMany()
+                        .HasForeignKey("CashAccountId");
+
                     b.HasOne("Universal_server.Models.Currency", "Currency")
                         .WithMany()
                         .HasForeignKey("CurrencyId");
@@ -4347,6 +4387,8 @@ namespace Universal_server.Migrations
                         .HasForeignKey("UnitId");
 
                     b.Navigation("Business");
+
+                    b.Navigation("CashAccount");
 
                     b.Navigation("Currency");
 

@@ -8,6 +8,8 @@ using Microsoft.IdentityModel.Tokens;
 using Universal_server.Data;
 using Universal_server.Models;
 using System.ComponentModel.DataAnnotations.Schema;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
 
 namespace Universal_server.Controllers.Admin
 {
@@ -17,12 +19,13 @@ namespace Universal_server.Controllers.Admin
     {
         UniversalDbContext dbContext;
         private readonly IConfiguration configuration;
+        private readonly UserManager<IdentityUserData> userManager;
         private Cloudinary cloudinary;
         string cloudName;
         string apiKey;
         string apiSecret;
 
-        public InventoryController(UniversalDbContext dbContext, IConfiguration configuration)
+        public InventoryController(UniversalDbContext dbContext, IConfiguration configuration, UserManager<IdentityUserData> userManager)
         {
             this.dbContext = dbContext;
             cloudinary = new Cloudinary(new Account(
@@ -30,6 +33,7 @@ namespace Universal_server.Controllers.Admin
                  configuration["Claoudinary:apiKey"],
                  configuration["Claoudinary:apiSecret"]
              ));
+            this.userManager = userManager;
         }
 
 
@@ -552,6 +556,53 @@ namespace Universal_server.Controllers.Admin
 
         }
 
+        [Authorize]
+        [HttpPut("BindImagesWithItem/{id}")]
+        public async Task<IActionResult> BindImagesWithItem(int id, [FromForm] ImagesForm model)
+        {
+            var imgs = new List<string>();
+            var user = await userManager.GetUserAsync(User);
+            string userId = user.Id;
+
+            var item = await dbContext.Items.FindAsync(id);
+            if (item == null) return BadRequest();
+
+            foreach (var image in model.Images)
+            {
+                using var stream = image.OpenReadStream();
+
+                var uploadParams = new ImageUploadParams
+                {
+                    File = new FileDescription(image.FileName, stream),
+                    Folder = "CarcLogo"
+                };
+
+                var uploadResult = await cloudinary.UploadAsync(uploadParams);
+
+                if (uploadResult == null || uploadResult.SecureUrl == null)
+                    return StatusCode(500, "Upload failed");
+
+                var itemImage = new ItemImage
+                {
+                    ImageUrl = uploadResult.SecureUrl.ToString(),
+                    ItemId = id,
+                    UserId = userId
+                };
+
+                imgs.Add(uploadResult.SecureUrl.ToString());
+                await dbContext.ItemImages.AddAsync(itemImage);
+            }
+
+            await dbContext.SaveChangesAsync();
+
+            return Ok(new
+            {
+                newImages = imgs
+            });
+
+
+        }
+
         [HttpPost("download-images")]
         public async Task<IActionResult> DownloadImages(
         [FromBody] DownloadImagesRequest request)
@@ -723,6 +774,37 @@ namespace Universal_server.Controllers.Admin
 
             return Ok(newInvPriceTarrif);
         }
+
+        [HttpDelete("DeleteImage/{imageId}")]
+        public async Task<IActionResult> DeleteImage(int imageId)
+        {
+            var image = await dbContext.ItemImages.FindAsync(imageId);
+
+            if (image == null) return BadRequest("image not found");
+
+            var publicId = ExtractPublicId(image.ImageUrl);
+            var deletionParams = new DeletionParams(publicId);
+            var result = await cloudinary.DestroyAsync(deletionParams);
+
+            dbContext.ItemImages.Remove(image);
+            await dbContext.SaveChangesAsync();
+            return Ok(new
+            {
+                msg = "image deleted successfuly..."
+            });
+
+        }
+
+        private string ExtractPublicId(string imageUrl)
+        {
+            var uri = new Uri(imageUrl);
+            var segments = uri.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
+            var uploadIndex = Array.IndexOf(segments, "upload");
+            var publicIdSegments = segments.Skip(uploadIndex + 2);
+            var publicId = string.Join("/", publicIdSegments);
+            return Path.ChangeExtension(publicId, null);
+        }
+
     }
 }
 

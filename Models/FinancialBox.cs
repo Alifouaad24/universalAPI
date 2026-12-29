@@ -30,6 +30,10 @@ namespace Universal_server.Models
         [ForeignKey(nameof(Currency))]
         public int? CurrencyId { get; set; }
 
+        public CashAccount? CashAccount { get; set; }
+        [ForeignKey(nameof(CashAccount))]
+        public int? CashAccountId { get; set; }
+
         public decimal Amount { get; set; }
 
         public TransactionType TransactionType { get; set; }

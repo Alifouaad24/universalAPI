@@ -195,6 +195,7 @@ namespace Universal_server.Controllers.Admin
             service.Service_icon = model.Service_icon;
             service.ParentId = model.ParentId;
             service.Insert_by = "";
+            service.IsPublic = model.IsPublic;
 
             await db.SaveChangesAsync();
             return Ok(service);

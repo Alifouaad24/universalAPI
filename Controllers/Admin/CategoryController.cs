@@ -122,6 +122,15 @@ namespace Universal_server.Controllers.Admin
 
             await db.Categories.AddAsync(newCategory);
             await db.SaveChangesAsync();
+
+            db.BusinessCategories.Add(new BusinessCategory
+            {
+                CategoryId = newCategory.Category_id,
+                BusinessId = model.Business_id
+            });
+
+            await db.SaveChangesAsync();
+                
             return Ok(newCategory);
         }
 
