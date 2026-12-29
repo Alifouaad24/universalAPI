@@ -5,6 +5,7 @@ using Microsoft.Extensions.Caching.Memory;
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Universal_server.Data;
 using Universal_server.Models;
@@ -682,6 +683,312 @@ namespace Universal_server.Controllers.Admin
                     responseBody,
                     "application/json",
                     Encoding.UTF8);
+            }
+            catch (TaskCanceledException)
+            {
+                return StatusCode(504, new
+                {
+                    success = false,
+                    message = "ZMC request timed out."
+                });
+            }
+            catch (HttpRequestException ex)
+            {
+                return StatusCode(502, new
+                {
+                    success = false,
+                    message = "Could not connect to ZMC.",
+                    error = ex.Message
+                });
+            }
+        }
+
+
+        /// يجلب الشحنات من ZMC. received: فارغ = الكل، false = غير المستلمة، true = المستلمة
+        [HttpGet("LoadShipments/{sessionKey}")]
+        public async Task<IActionResult> LoadShipments(
+            string sessionKey,
+            [FromQuery] int draw = 1,
+            [FromQuery] int start = 0,
+            [FromQuery] int length = 50,
+            [FromQuery] string? search = "",
+            [FromQuery] bool? received = null,
+            [FromQuery] int orderColumn = 0,
+            [FromQuery] string orderDir = "asc")
+        {
+            if (!_cache.TryGetValue(
+                $"ZMC_SESSION_{sessionKey}",
+                out CookieContainer? cookies) || cookies == null)
+            {
+                return Unauthorized(new
+                {
+                    success = false,
+                    message = "Session not found or expired."
+                });
+            }
+
+            try
+            {
+                using var handler = new HttpClientHandler
+                {
+                    CookieContainer = cookies,
+                    UseCookies = true,
+                    AllowAutoRedirect = false
+                };
+
+                using var client = new HttpClient(handler)
+                {
+                    Timeout = TimeSpan.FromSeconds(30)
+                };
+
+                var query = new StringBuilder();
+
+                void Add(string key, string value)
+                {
+                    if (query.Length > 0)
+                        query.Append('&');
+
+                    query.Append(Uri.EscapeDataString(key));
+                    query.Append('=');
+                    query.Append(Uri.EscapeDataString(value));
+                }
+
+                // الفلتر يُبنى هنا ولا يُستقبل من العميل، لأن ZMC يدخله في استعلام SQL
+                var filter = received == null
+                    ? "null"
+                    : JsonSerializer.Serialize(new Dictionary<string, object>
+                    {
+                        ["cr.ISRECIEVED"] = new
+                        {
+                            value = received.Value ? "1" : "0",
+                            clause = "=",
+                            pre = "'",
+                            post = "'"
+                        }
+                    });
+
+                Add("filtter_data", filter);
+                Add("draw", draw.ToString());
+
+                // DataTables columns: 0 to 24
+                for (int i = 0; i < 25; i++)
+                {
+                    Add($"columns[{i}][data]", i.ToString());
+                    Add($"columns[{i}][name]", "");
+                    Add($"columns[{i}][searchable]", "true");
+                    Add($"columns[{i}][orderable]", "true");
+                    Add($"columns[{i}][search][value]", "");
+                    Add($"columns[{i}][search][regex]", "false");
+                }
+
+                orderDir = string.Equals(
+                    orderDir, "desc", StringComparison.OrdinalIgnoreCase)
+                        ? "desc"
+                        : "asc";
+
+                Add("order[0][column]", Math.Clamp(orderColumn, 0, 24).ToString());
+                Add("order[0][dir]", orderDir);
+                Add("start", Math.Max(0, start).ToString());
+                Add("length", Math.Clamp(length, 1, 500).ToString());
+                Add("search[value]", search ?? "");
+                Add("search[regex]", "false");
+                Add("type", "load");
+                Add("_", DateTimeOffset.UtcNow
+                    .ToUnixTimeMilliseconds().ToString());
+
+                client.DefaultRequestHeaders.Add(
+                    "X-Requested-With", "XMLHttpRequest");
+
+                client.DefaultRequestHeaders.Accept.ParseAdd(
+                    "application/json");
+
+                client.DefaultRequestHeaders.Referrer =
+                    new Uri($"{BaseUrl}/index.php");
+
+                using var response = await client.GetAsync(
+                    $"{BaseUrl}/models/crud_agentshipment.php?{query}");
+
+                var responseBody =
+                    await response.Content.ReadAsStringAsync();
+
+                if ((int)response.StatusCode >= 300 &&
+                    (int)response.StatusCode < 400)
+                {
+                    return StatusCode(502, new
+                    {
+                        success = false,
+                        message = "ZMC redirected the request. Session may have expired."
+                    });
+                }
+
+                if (!response.IsSuccessStatusCode)
+                {
+                    return StatusCode(502, new
+                    {
+                        success = false,
+                        message = "Failed to load shipments.",
+                        upstreamStatusCode = (int)response.StatusCode
+                    });
+                }
+
+                // ZMC يرجع نص استعلام SQL داخل الرد، فنحذفه قبل إرساله للواجهة
+                if (JsonNode.Parse(responseBody) is not JsonObject json)
+                    throw new JsonException("Expected a JSON object.");
+
+                json.Remove("sql");
+
+                return Content(
+                    json.ToJsonString(),
+                    "application/json",
+                    Encoding.UTF8);
+            }
+            catch (JsonException)
+            {
+                return StatusCode(502, new
+                {
+                    success = false,
+                    message = "ZMC returned an unexpected response. Session may have expired."
+                });
+            }
+            catch (TaskCanceledException)
+            {
+                return StatusCode(504, new
+                {
+                    success = false,
+                    message = "ZMC request timed out."
+                });
+            }
+            catch (HttpRequestException ex)
+            {
+                return StatusCode(502, new
+                {
+                    success = false,
+                    message = "Could not connect to ZMC.",
+                    error = ex.Message
+                });
+            }
+        }
+
+
+        /// تفاصيل شحنة واحدة (منها total_weight و boxes_data). reference مثل B40661-12-9894123
+        [HttpGet("GetShipmentDetails/{sessionKey}/{reference}")]
+        public async Task<IActionResult> GetShipmentDetails(
+            string sessionKey,
+            string reference)
+        {
+            reference = reference.Trim();
+
+            if (!Regex.IsMatch(reference, @"\A[A-Za-z0-9\-]{1,50}\z"))
+            {
+                return BadRequest(new
+                {
+                    success = false,
+                    message = "Invalid shipment reference."
+                });
+            }
+
+            if (!_cache.TryGetValue(
+                $"ZMC_SESSION_{sessionKey}",
+                out CookieContainer? cookies) || cookies == null)
+            {
+                return Unauthorized(new
+                {
+                    success = false,
+                    message = "Session not found or expired."
+                });
+            }
+
+            try
+            {
+                using var handler = new HttpClientHandler
+                {
+                    CookieContainer = cookies,
+                    UseCookies = true,
+                    AllowAutoRedirect = false
+                };
+
+                using var client = new HttpClient(handler)
+                {
+                    Timeout = TimeSpan.FromSeconds(30)
+                };
+
+                client.DefaultRequestHeaders.Add(
+                    "X-Requested-With", "XMLHttpRequest");
+
+                client.DefaultRequestHeaders.Accept.ParseAdd(
+                    "application/json");
+
+                client.DefaultRequestHeaders.Referrer =
+                    new Uri($"{BaseUrl}/index.php");
+
+                // علامتا التنصيص حول system جزء من القيمة كما ترسلها صفحة ZMC
+                var url = $"{BaseUrl}/getTrack1.php" +
+                          $"?cusRef={Uri.EscapeDataString(reference)}" +
+                          $"&source={Uri.EscapeDataString("'system'")}" +
+                          $"&random={Guid.NewGuid():N}";
+
+                using var response = await client.GetAsync(url);
+
+                var responseBody =
+                    await response.Content.ReadAsStringAsync();
+
+                if ((int)response.StatusCode >= 300 &&
+                    (int)response.StatusCode < 400)
+                {
+                    return StatusCode(502, new
+                    {
+                        success = false,
+                        message = "ZMC redirected the request. Session may have expired."
+                    });
+                }
+
+                if (!response.IsSuccessStatusCode)
+                {
+                    return StatusCode(502, new
+                    {
+                        success = false,
+                        message = "Failed to load shipment details.",
+                        upstreamStatusCode = (int)response.StatusCode
+                    });
+                }
+
+                // ZMC يرجع مصفوفة فيها شحنة واحدة
+                if (JsonNode.Parse(responseBody) is not JsonArray items)
+                    throw new JsonException("Expected a JSON array.");
+
+                if (items.Count == 0)
+                {
+                    return NotFound(new
+                    {
+                        success = false,
+                        message = "Shipment not found."
+                    });
+                }
+
+                if (items[0] is not JsonObject shipment)
+                    throw new JsonException("Expected a shipment object.");
+
+                items.RemoveAt(0); // نفصل العنصر عن المصفوفة حتى نضعه في رد جديد
+                shipment.Remove("query_status"); // نص استعلام SQL
+
+                var result = new JsonObject
+                {
+                    ["success"] = true,
+                    ["data"] = shipment
+                };
+
+                return Content(
+                    result.ToJsonString(),
+                    "application/json",
+                    Encoding.UTF8);
+            }
+            catch (JsonException)
+            {
+                return StatusCode(502, new
+                {
+                    success = false,
+                    message = "ZMC returned an unexpected response. Session may have expired."
+                });
             }
             catch (TaskCanceledException)
             {
