@@ -1473,20 +1473,38 @@ namespace Universal_server.Migrations
                     b.Property<int?>("CashAccountId")
                         .HasColumnType("int");
 
+                    b.Property<decimal?>("CollectedAmount")
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
                     b.Property<int?>("CurrencyId")
                         .HasColumnType("int");
 
+                    b.Property<DateTime?>("DeliveredAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("Details")
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<decimal?>("DriverFee")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTime?>("DriverSettledAt")
+                        .HasColumnType("datetime2");
 
                     b.Property<int?>("FinancialClauseId")
                         .HasColumnType("int");
 
                     b.Property<int?>("GlobalOrderId")
                         .HasColumnType("int");
+
+                    b.Property<bool>("InDeliveryCenter")
+                        .HasColumnType("bit");
+
+                    b.Property<decimal?>("NetAmount")
+                        .HasColumnType("decimal(18,2)");
 
                     b.Property<decimal?>("Quantity")
                         .HasColumnType("decimal(18,2)");

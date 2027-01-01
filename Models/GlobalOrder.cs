@@ -121,5 +121,9 @@ namespace Universal_server.Models
         public decimal? TotalAmount { get; set; }
         public bool IsVisible { get; set; } = true;
 
+        ////////////////////////////
+        ///
+
+
     }
 }

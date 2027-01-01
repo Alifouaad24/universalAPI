@@ -616,7 +616,7 @@ namespace Universal_server.Controllers.Admin
         }
 
         [HttpPut("UpdateOrderStatus/{orderId}/{statusId}")]
-        public async Task<IActionResult> UpdateOrderStatus(int orderId, int statusId)
+        public async Task<IActionResult> UpdateOrderStatus(int orderId, int statusId, [FromQuery] string? role)
         {
             var order = await dbContext.GlobalOrders.FindAsync(orderId);
             if (order == null) return NotFound("not found");
@@ -628,9 +628,111 @@ namespace Universal_server.Controllers.Admin
                 if (!order.DriverId.IsNullOrEmpty()) order.DriverId = null;
             }
 
+            if (order.Business_id == 28 && statusId == 2 && !role.IsNullOrEmpty() && role == "Admin")
+            { 
+                var newFinantialBox = new FinancialBox
+                {
+                    Business_id = 28,
+                    Amount = order.TotalAmount ?? 0,
+                    CollectedAmount = order.TotalAmount,
+                    CreatedAt = DateTime.Now,
+                    CurrencyId = order.CurrencyId,
+                    Details = "تم تسليم الطلب للزبون في مركز التوصيل",
+                    DeliveredAt = DateTime.Now,
+                    DriverFee = 0,
+                    DriverSettledAt = DateTime.Now,
+                    InDeliveryCenter = true,
+                    TransactionType = TransactionType.Sale
+                };
+
+                await dbContext.FinancialBoxes.AddAsync(newFinantialBox);
+            }
+
+            if (order.Business_id == 28 && statusId == 2 && !role.IsNullOrEmpty() && role == "Driver")
+            {
+                var CitiesDeliveryFee = await dbContext.Taarefs.FindAsync(17);
+                var DriverDeliveryFee = await dbContext.Taarefs.FindAsync(19);
+
+                var newFinantialBox = new FinancialBox
+                {
+                    Business_id = 28,
+                    Amount = order.TotalAmount ?? 0,
+                    CollectedAmount = order.TotalAmount + CitiesDeliveryFee.Tarrif,
+                    CreatedAt = DateTime.Now,
+                    CurrencyId = order.CurrencyId,
+                    Details = "تم تسليم الطلب للزبون من قبل المندوب",
+                    DeliveredAt = DateTime.Now,
+                    InDeliveryCenter = false,
+                    DriverFee = DriverDeliveryFee.Tarrif,
+                    TransactionType = TransactionType.Sale
+                };
+
+                await dbContext.FinancialBoxes.AddAsync(newFinantialBox);
+            }
+
             await dbContext.SaveChangesAsync();
             return Ok(order);
         }
+
+        [HttpPut("ResetDriverAccount/{driverId}/{businessId}")]
+        public async Task<IActionResult> ResetDriverAccount(string driverId, int businessId)
+        {
+            var currentDate = DateOnly.FromDateTime(DateTime.Now);
+            var settledAt = DateTime.Now;
+
+            var orderIds = await dbContext.GlobalOrders
+                .Where(o => o.DriverId == driverId &&
+                            o.InsertDate > currentDate)
+                .Select(o => o.GlobalOrderId)
+                .ToListAsync();
+
+            var financialBoxes = await dbContext.FinancialBoxes
+                .Where(f => f.GlobalOrderId.HasValue &&
+                            orderIds.Contains(f.GlobalOrderId.Value))
+                .Where(f => f.InDeliveryCenter == false)
+                .Where(f => f.Business_id == businessId)
+                .Where(f => f.DeliveredAt != null)
+                .ToListAsync();
+
+            foreach (var box in financialBoxes)
+            {
+                box.DriverSettledAt = settledAt;
+            }
+
+            await dbContext.SaveChangesAsync();
+
+            return Ok(new
+            {
+                msg = "Driver account reset successfully",
+                UpdatedCount = financialBoxes.Count
+            });
+        }
+
+
+        [HttpPut("GetAccounts/{businessId}/{driverId?}")]
+        public async Task<IActionResult> GetAccounts(int businessId, string? driverId)
+        {
+            var currentDate = DateOnly.FromDateTime(DateTime.Now);
+            var settledAt = DateTime.Now;
+
+            var orderIds = await dbContext.GlobalOrders
+                .Where(o => o.DriverId == driverId &&
+                            o.InsertDate > currentDate)
+                .Where(o => o.OrderStatusId == 7)
+                .Select(o => o.GlobalOrderId)
+                .ToListAsync();
+
+            var financialBoxes = await dbContext.FinancialBoxes
+                .Include(f => f.GlobalOrder).ThenInclude(o => o.Customer)
+                .Where(f => f.GlobalOrderId.HasValue && orderIds.Contains(f.GlobalOrderId.Value))
+                .Where(f => f.InDeliveryCenter == false)
+                .Where(f => f.Business_id == businessId)
+                .Where(f => f.DeliveredAt != null)
+                .ToListAsync();
+
+            return Ok(financialBoxes);
+        }
+
 
         [HttpDelete("DeleteOrderDetail")]
         public async Task<IActionResult> DeleteOrderDetail(int orderDetailId)

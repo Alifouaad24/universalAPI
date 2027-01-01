@@ -60,9 +60,8 @@ namespace Universal_server.Controllers.Admin
             }
             else
             {
-                var Tasks = await dbContext.Features.Where(i => i.Business_id == businessId)
-               .Where(i => i.Status.Contains("New"))
-               .Where(t => t.visible == true)
+                var Tasks = await dbContext.GlobalOrders.Include(o => o.OrderStatus).Where(i => i.Business_id == businessId)
+               .Where(i => i.OrderStatus.StatusEn.Contains("In progress"))
                .ToListAsync();
 
                 CountOfNewTasks = Tasks.Count;

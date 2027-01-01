@@ -1093,8 +1093,8 @@ namespace Universal_server.Controllers.Admin
                 inv.Status = "Auto Published";
                 inv.EbayListingId = listingId;
                 inv.Notes = string.Empty;
-                inv.QtyPublished -= product.Quantity;
-                inv.QtyInInventory = product.Quantity;
+                //inv.QtyPublished -= product.Quantity;
+                //inv.QtyInInventory = product.Quantity;
 
                 foreach (var imageRec in inv.Item.Images)
                 {

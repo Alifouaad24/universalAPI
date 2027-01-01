@@ -34,12 +34,27 @@ namespace Universal_server.Models
         [ForeignKey(nameof(CashAccount))]
         public int? CashAccountId { get; set; }
 
-        public decimal Amount { get; set; }
+        public decimal Amount { get; set; } // المبلغ 
 
         public TransactionType TransactionType { get; set; }
         public string? Details { get; set; }
         public DateTime CreatedAt { get; set; }
         public DateTime UpdatedAt { get; set; }
+
+        // /////////////////////////
+
+        public DateTime? DeliveredAt { get; set; }
+        public DateTime? DriverSettledAt { get; set; }
+        [Column(TypeName = "decimal(18,2)")]
+        public decimal? CollectedAmount { get; set; }
+
+        [Column(TypeName = "decimal(18,2)")]
+        public decimal? NetAmount { get; set; }
+
+
+        [Column(TypeName = "decimal(18,2)")]
+        public decimal? DriverFee { get; set; }
+        public bool InDeliveryCenter { get; set; } = false;
     }
 
     public enum TransactionType
