@@ -683,6 +683,7 @@ namespace Universal_server.Controllers.Admin
             var orderIds = await dbContext.GlobalOrders
                 .Where(o => o.DriverId == driverId &&
                             o.InsertDate > currentDate)
+                .Where(o => o.OrderStatusId == 35)
                 .Select(o => o.GlobalOrderId)
                 .ToListAsync();
 
@@ -718,7 +719,7 @@ namespace Universal_server.Controllers.Admin
             var orderIds = await dbContext.GlobalOrders
                 .Where(o => o.DriverId == driverId &&
                             o.InsertDate > currentDate)
-                .Where(o => o.OrderStatusId == 7)
+                .Where(o => o.OrderStatusId == 35)
                 .Select(o => o.GlobalOrderId)
                 .ToListAsync();
 
